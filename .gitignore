@@ -1,0 +1,31 @@
+# Generierte ROS-Workspace-Dateien
+/build/
+/install/
+/log/
+
+# Python und Testartefakte
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Lokale Zugangsdaten und Einstellungen
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Große Kamera-/ROS-Aufzeichnungen
+/data/
+/recordings/
+*.bag
+*.db3
+*.mcap
+
+# Betriebssystemdateien
+.DS_Store
+Thumbs.db

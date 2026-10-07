@@ -1,0 +1,61 @@
+# Robotikprojekt mit ROS 2 Jazzy
+
+Gemeinsames Studienprojekt für vier Studenten: kameraunterstütztes Pick-and-Place mit einem UR-Roboter.
+Dieses Repository enthält Quellcode, Konfigurationen und Projektdokumentation.
+
+## Entwicklungsumgebung
+
+- Ubuntu 24.04 (auf Philipps PC unter WSL 2)
+- ROS 2 Jazzy Desktop
+- Python / C++, Git, colcon und rosdep
+
+Robotermodell, Raspberry Pi, Kamera und Greifer werden noch mit dem Labor abgestimmt.
+
+## Aufgabenverteilung
+
+| Zuständigkeit | Aufgaben | Vorgesehene ROS-Pakete |
+|---|---|---|
+| Student 1 – Philipp | Systemarchitektur, ROS, Git, Netzwerk, Kameraanbindung und Integration | `project_bringup`, `project_interfaces` |
+| Student 2 | Bilderkennung | `project_vision` |
+| Student 3 | Ablaufsteuerung und Bedienoberfläche | `project_control` |
+| Student 4 | Koordinatenumrechnung und Bewegungsanbindung | `project_motion` |
+
+Die Paketnamen sind ein Vorschlag. Pakete werden nach Abstimmung der Schnittstellen unter `src/` angelegt.
+
+## Ordner
+
+- `src/`: ROS-2-Pakete und Quellcode
+- `docs/`: Architektur, Einrichtung, Schnittstellen und Testergebnisse
+- `.github/`: Vorlage für Pull Requests
+
+Die generierten Ordner `build/`, `install/` und `log/` werden nicht in Git aufgenommen.
+
+## Einstieg
+
+Im Ubuntu-24.04-Terminal:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/robotik_ws
+```
+
+Auf Philipps PC ist dieser Ordner bereits vorbereitet. Andere Teammitglieder klonen das gemeinsame GitHub-Repository in ihren eigenen Workspace.
+
+Sobald eigene ROS-Pakete vorhanden sind:
+
+```bash
+rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y
+colcon build --symlink-install
+source install/setup.bash
+```
+
+## Dokumentation
+
+- [Projektaufbau und offene Punkte](docs/ARCHITEKTUR.md)
+- [Zusammenarbeit mit Git und GitHub](docs/ZUSAMMENARBEIT.md)
+- [Einrichtung und erste Funktionstests](docs/EINRICHTUNG.md)
+
+## Aktueller Stand
+
+ROS 2 Jazzy ist auf Philipps PC installiert. Ein C++-Talker und ein Python-Listener haben erfolgreich Nachrichten ausgetauscht.
+Das lokale Git-Repository ist vorbereitet. Die Erstellung auf GitHub und die Einladung der drei Teammitglieder stehen noch aus.
