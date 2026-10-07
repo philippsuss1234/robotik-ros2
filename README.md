@@ -58,4 +58,4 @@ source install/setup.bash
 ## Aktueller Stand
 
 ROS 2 Jazzy ist auf Philipps PC installiert. Ein C++-Talker und ein Python-Listener haben erfolgreich Nachrichten ausgetauscht.
-Das lokale Git-Repository ist vorbereitet. Die Erstellung auf GitHub und die Einladung der drei Teammitglieder stehen noch aus.
+Das gemeinsame GitHub-Repository ist [philippsuss1234/robotik-ros2](https://github.com/philippsuss1234/robotik-ros2) und ist privat. Die Einladung der drei Teammitglieder steht noch aus; dafuer werden ihre GitHub-Benutzernamen benoetigt.

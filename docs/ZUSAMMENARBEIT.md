@@ -2,7 +2,7 @@
 
 ## Gemeinsamer Zugriff
 
-Geplant ist ein privates GitHub-Repository mit dem Namen `robotik-ros2`.
+Das private GitHub-Repository ist [philippsuss1234/robotik-ros2](https://github.com/philippsuss1234/robotik-ros2).
 Philipp ist zunächst der Eigentümer. Die drei anderen Studenten werden über ihre GitHub-Benutzernamen als Collaborators eingeladen.
 Nach Annahme der Einladung können sie Code und Dokumentation bearbeiten und Änderungen hochladen.
 Die Einladung und der tatsächliche Zugriff müssen auf GitHub geprüft werden.
