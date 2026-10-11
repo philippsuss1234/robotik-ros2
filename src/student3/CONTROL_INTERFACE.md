@@ -2,7 +2,7 @@
 
 Status: Arbeitsentwurf fuer Mock-Tests. Vor Hardwarebetrieb muessen Student 2 und 4 die markierten Punkte bestaetigen und die Demo-Strings durch typisierte ROS-Nachrichten beziehungsweise Actions ersetzen.
 
-Paket-Maintainer und Lizenz in `src/project_control/package.xml` sind noch Projekt-Platzhalter und muessen vor einer Veroeffentlichung festgelegt werden.
+Paket-Maintainer und Lizenz in `src/student3/package.xml` sind noch Projekt-Platzhalter und muessen vor einer Veroeffentlichung festgelegt werden.
 
 ## Demo-Topics
 

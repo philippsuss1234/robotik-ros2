@@ -20,7 +20,7 @@ Robotermodell, Raspberry Pi, Kamera und Greifer werden noch mit dem Labor abgest
 | Student 3 | Ablaufsteuerung und Bedienoberfläche | `project_control` |
 | Student 4 | Koordinatenumrechnung und Bewegungsanbindung | `project_motion` |
 
-`project_control` fuer Student 3 ist als `ament_python`-Paket unter `src/` angelegt. Die Pakete der anderen Rollen folgen nach Abstimmung der Schnittstellen.
+`project_control` fuer Student 3 ist als `ament_python`-Paket unter `src/student3/` angelegt. Die Pakete der anderen Rollen folgen nach Abstimmung der Schnittstellen daneben unter `src/`.
 
 ## Ordner
 
@@ -67,15 +67,15 @@ Das Dashboard oeffnet sich zusammen mit State Machine und simuliertem Roboter im
 Die Zustandslogik laesst sich auch ohne ROS-Laufzeit testen:
 
 ```bash
-PYTHONPATH=src/project_control python3 -m unittest discover -s src/project_control/test -v
+PYTHONPATH=src/student3 python3 -m unittest discover -s src/student3/test -v
 ```
 
-Details und offene Schnittstellen: [Control-Schnittstellenentwurf](docs/CONTROL_INTERFACE.md).
+Details und offene Schnittstellen: [Control-Schnittstellenentwurf](src/student3/CONTROL_INTERFACE.md).
 
 ## Dokumentation
 
 - [Projektaufbau und offene Punkte](docs/ARCHITEKTUR.md)
-- [Schnittstellenentwurf fuer Student 3](docs/CONTROL_INTERFACE.md)
+- [Schnittstellenentwurf fuer Student 3](src/student3/CONTROL_INTERFACE.md)
 - [Zusammenarbeit mit Git und GitHub](docs/ZUSAMMENARBEIT.md)
 - [Einrichtung und erste Funktionstests](docs/EINRICHTUNG.md)
 
