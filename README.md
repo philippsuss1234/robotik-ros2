@@ -20,7 +20,7 @@ Robotermodell, Raspberry Pi, Kamera und Greifer werden noch mit dem Labor abgest
 | Student 3 | Ablaufsteuerung und Bedienoberfläche | `project_control` |
 | Student 4 | Koordinatenumrechnung und Bewegungsanbindung | `project_motion` |
 
-Die Paketnamen sind ein Vorschlag. Pakete werden nach Abstimmung der Schnittstellen unter `src/` angelegt.
+`project_control` fuer Student 3 ist als `ament_python`-Paket unter `src/` angelegt. Die Pakete der anderen Rollen folgen nach Abstimmung der Schnittstellen.
 
 ## Ordner
 
@@ -49,9 +49,33 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
+## Student 3: Mock-Ablauf testen
+
+Im grafischen ROS-2-Jazzy-Terminal im Projekt-Workspace:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/robotik_ws
+rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch project_control mock_demo.launch.py
+```
+
+Das Dashboard oeffnet sich zusammen mit State Machine und simuliertem Roboter im isolierten Namespace `/mock`. START sollte den simulierten Ablauf bis `FINISHED` durchlaufen. Dieser Launch ist nur fuer Mock-Tests, nicht fuer den Anschluss oder Sicherheitstest am echten Roboter.
+
+Die Zustandslogik laesst sich auch ohne ROS-Laufzeit testen:
+
+```bash
+PYTHONPATH=src/project_control python3 -m unittest discover -s src/project_control/test -v
+```
+
+Details und offene Schnittstellen: [Control-Schnittstellenentwurf](docs/CONTROL_INTERFACE.md).
+
 ## Dokumentation
 
 - [Projektaufbau und offene Punkte](docs/ARCHITEKTUR.md)
+- [Schnittstellenentwurf fuer Student 3](docs/CONTROL_INTERFACE.md)
 - [Zusammenarbeit mit Git und GitHub](docs/ZUSAMMENARBEIT.md)
 - [Einrichtung und erste Funktionstests](docs/EINRICHTUNG.md)
 

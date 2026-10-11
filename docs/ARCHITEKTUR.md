@@ -29,4 +29,6 @@ Die Bedienoberfläche zeigt Zustände und Ergebnisse an und gibt Bedienaufträge
 | Erkennung → Positionsberechnung | Noch abzustimmen | Noch abzustimmen | Noch abzustimmen | Student 2 + 4 |
 | Steuerung → Bewegung | Noch abzustimmen | Noch abzustimmen | Noch abzustimmen | Student 3 + 4 |
 
-Noch keine der vorgeschlagenen Schnittstellen ist verbindlich festgelegt.
+Student 3 hat `src/project_control/` als `ament_python`-Paket mit FSM, Dashboard und isoliertem Mock angelegt. Die dort verwendeten Topics und Textkommandos dienen nur lokalen Mock-Tests und sind keine verbindlichen Hardware-Schnittstellen. Siehe [Schnittstellenvertrag project_control](CONTROL_INTERFACE.md).
+
+Die Hardware-Schnittstellen sind noch nicht verbindlich festgelegt. Paket-Maintainer und Lizenzangabe in `src/project_control/package.xml` sind vor einer Veroeffentlichung ebenfalls einzutragen.
