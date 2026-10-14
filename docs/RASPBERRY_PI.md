@@ -1,7 +1,9 @@
 # Raspberry Pi 5 einrichten
 
 Hardware: Raspberry Pi 5, 8 GB RAM, leere 32-GB-microSD-Karte.
-Auf dem Foto vom 14. Oktober 2026 wurde der Bootloader gezeigt; ein Betriebssystem startete noch nicht.
+Stand 14. Oktober 2026: Ubuntu Desktop 24.04 ARM64 und ROS 2 Jazzy sind installiert.
+Alle fünf Projektpakete wurden auf dem Pi gebaut; die sechs Integrationstests sind bestanden.
+SSH vom PC und ein vollständiger Zyklus im sichtbaren Mock-Dashboard sind geprüft.
 
 ## Betriebssystem
 
@@ -49,3 +51,34 @@ IP-Adressen können sich nach einem Neustart ändern; im Labor gegebenenfalls ei
 4. Tatsächlichen Kameratreiber auswählen und Testbilder übertragen.
 
 Pi-Installation, Netzwerkverbindung, Kamera und Roboterfreigabe sind getrennte Prüfschritte.
+
+## Aktueller Projektstart
+
+Benutzer: `roboterprojekt`; Rechnername: `roboterprojekt-desktop`.
+Die im Heimnetz am 14. Oktober 2026 ermittelte IP-Adresse ist `192.168.178.101`;
+sie ist nicht als feste Laboradresse vereinbart.
+
+Im Terminal auf dem Pi:
+
+```bash
+cd ~/robotik_ws
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 launch project_bringup team_mock.launch.py dashboard:=true
+```
+
+Den gemeinsamen Aufbau nur einmal starten. Im Dashboard löst START einen simulierten
+Pick-and-Place-Zyklus aus. Nach FINISHED setzt RESET auf IDLE zurück.
+Strg+C im zugehörigen Terminal beendet den Aufbau.
+
+### Bereits behobene Startprobleme
+
+- Die microSD gehört direkt in den Kartensteckplatz des Pi. Beim Start über den
+  USB-Kartenleser blockierte die Stromversorgungsprüfung des Bootloaders.
+- Ein versehentliches `dashboard:=true~` ließ beim ursprünglichen Launch nach einem
+  Abbruch bereits gestartete Mock-Nodes zurück. Der Launch prüft jetzt den Wert vor
+  dem Start der Nodes. Erlaubt sind `true`, `false`, `1` und `0`.
+- Doppelte Motion-Server führten zu `action goal rejected` und E005. Die alten
+  Mock-Prozesse wurden gezielt beendet; anschließend war der vollständige Zyklus erfolgreich.
+
+Echte Kamera, KI, Kalibrierung und Roboterhardware sind noch nicht angeschlossen.
