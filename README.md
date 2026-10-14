@@ -83,3 +83,22 @@ Details und offene Schnittstellen: [Control-Schnittstellenentwurf](src/student3/
 
 ROS 2 Jazzy ist auf Philipps PC installiert. Ein C++-Talker und ein Python-Listener haben erfolgreich Nachrichten ausgetauscht.
 Das gemeinsame GitHub-Repository ist [philippsuss1234/robotik-ros2](https://github.com/philippsuss1234/robotik-ros2) und ist privat. Die Einladung der drei Teammitglieder steht noch aus; dafuer werden ihre GitHub-Benutzernamen benoetigt.
+
+## Gemeinsame Schnittstellen und Testbetrieb
+
+Die Pakete fuer Kamera, Erkennung, Kalibrierung und Actions sind als Testgeruest vorbereitet.
+Der vorhandene Code von Student 3 wird ueber einen Mock-Adapter eingebunden.
+
+- [Schnittstellen V1 und gemeinsamer Test](docs/SCHNITTSTELLEN_V1.md)
+- [Raspberry Pi 5 einrichten](docs/RASPBERRY_PI.md)
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd ~/robotik_ws
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch project_bringup team_mock.launch.py
+```
+
+Das Beispiel verwendet synthetische Kamerabilder, feste Testposen und Mock-Action-Server.
+Die Einrichtung des Raspberry Pi, echte Kalibrierung und Hardwareanbindung sind eigene Folgeschritte.

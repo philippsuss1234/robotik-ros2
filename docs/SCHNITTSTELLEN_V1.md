@@ -1,0 +1,146 @@
+# Gemeinsame Schnittstellen V1
+
+Stand: 14. Oktober 2026. Implementierter Arbeitsentwurf für die vier Aufgabenbereiche.
+Änderungen an Namen, Nachrichtentypen und Einheiten werden gemeinsam in diesem Dokument vereinbart.
+
+## Aufgaben und Datenfluss
+
+| Bereich | Eingabe | Ausgabe | Startpunkt im Code |
+|---|---|---|---|
+| Student 1: Kamera und Infrastruktur | Kameratreiber | `camera/image_raw`, `camera/camera_info` | `src/student1/project_bringup/` |
+| Student 2: Bilderkennung | Kamerabild | `vision/detections` | `src/student2/project_vision/` |
+| Student 4: Kalibrierung | Erkennung, Kalibrierung, TF | `pick_targets` | `src/student4/project_motion/` |
+| Student 3: Ablauf und Oberfläche | Greifziele, Betriebsstatus | Bewegungs-/Greiferaufträge | vorhandenes `src/student3/` |
+| Student 4: Ausführung | Bewegungs-/Greiferaufträge | Feedback, Ergebnis und Betriebsstatus | `src/student4/project_motion/` |
+
+Kamera → Erkennung → Kalibrierung → Ablaufsteuerung → Bewegungs-/Greiferanbindung.
+
+## Topics
+
+Alle Namen sind relativ. Im gemeinsamen Test-Launch haben sie den Präfix `/mock_v1/`.
+Für das spätere Laborsystem wird der Namespace `/robotik/` vorgeschlagen; die Umstellung erfolgt gemeinsam.
+
+| Name | ROS-Typ | Sender → Empfänger | QoS |
+|---|---|---|---|
+| `camera/image_raw` | `sensor_msgs/msg/Image` | Student 1 → 2 | Sensor-Data-Profil: best effort, volatile, depth 5 |
+| `camera/camera_info` | `sensor_msgs/msg/CameraInfo` | Student 1 → 2 + 4 | reliable, transient local, depth 1 |
+| `vision/detections` | `vision_msgs/msg/Detection2DArray` | Student 2 → 4 | reliable, volatile, depth 10 |
+| `pick_targets` | `project_interfaces/msg/PickTargetArray` | Student 4 → 3 | reliable, volatile, depth 10 |
+| `robot_ready` | `std_msgs/msg/Bool` | Student 4 → 3 | reliable, volatile, depth 10; alle 0,5 s |
+| `system_state` | `std_msgs/msg/String` | Student 3 → Oberfläche | reliable, transient local, depth 1 |
+| `error_status` | `std_msgs/msg/String` | Student 3 → Oberfläche | reliable, transient local, depth 1 |
+| `process_message` | `std_msgs/msg/String` | Student 3 → Oberfläche | reliable, transient local, depth 1 |
+
+Ein Sensor-Data-Subscriber kann einen reliable Bild-Publisher ebenfalls empfangen.
+Zeitstempel von Bild, CameraInfo und Erkennung beziehen sich auf die gleiche Aufnahme.
+`robot_ready` ist kein Verbindungsnachweis: Student 4 muss die tatsächlichen Betriebsbedingungen definieren.
+Die vorhandene Steuerung verwirft einen Heartbeat nach 1,5 Sekunden und behandelt seinen Verlust während eines Zyklus als Fehler.
+
+## Bildkoordinaten und Greifziele
+
+Student 2 veröffentlicht je Aufnahme eine `Detection2DArray`, auch bei leerer Liste.
+Die `header`-Felder der Array-Nachricht und jeder Detection werden aus dem Eingabebild übernommen.
+`bbox.center.position.x/y` und `bbox.size_x/y` sind Pixel, `bbox.center.theta` ist Radiant.
+`results[].hypothesis.class_id` ist eine vereinbarte Klassenbezeichnung; `score` liegt zwischen 0 und 1.
+`Detection2D.id` identifiziert das Objekt möglichst über aufeinanderfolgende Bilder hinweg.
+Ein 2D-Rahmen enthält noch keine kalibrierte Greifpose.
+
+Student 4 erzeugt `PickTargetArray`:
+
+- `header.stamp`: Aufnahmezeit des Quellbilds; nicht durch die Bearbeitungszeit ersetzen.
+- `header.frame_id`: Koordinatensystem aller Greifposen.
+- `is_mock`: Testdaten sind `true`; reale Daten müssen ausdrücklich `false` setzen.
+- `targets[].detection_id`, `class_id`, `confidence`: Herkunft und Qualität.
+- `targets[].grasp_pose`: von Student 4 bestimmte TCP-Greifpose in Metern und normiertem Quaternion.
+- Pose-Header und Array-Header haben denselben Frame und Zeitstempel.
+
+Reale Frames: Kamera `camera_optical_frame` (x rechts, y nach unten, z vorwärts), Roboterframe vorläufig `base_link`.
+Student 4 prüft diese Namen anhand des tatsächlichen UR-Treibers und liefert die kalibrierte TF-Beziehung.
+`base` und `base_link` dürfen beim UR nicht stillschweigend als gleich behandelt werden.
+Die Kamerahalterung, TCP-Definition und Kalibrierungsmethode sind noch offen.
+
+Im Beispiel werden ausschließlich `camera_mock_optical_frame` und `mock_base_link` verwendet.
+Die feste Beispielpose ist keine Pixel-zu-Roboter-Kalibrierung.
+
+## Actions: Bewegung und Greifer
+
+| Name | Typ | Verantwortlich |
+|---|---|---|
+| `motion/move_to_pose` | `project_interfaces/action/MoveToPose` | Client Student 3, Server Student 4 |
+| `gripper/set_state` | `project_interfaces/action/SetGripper` | Client Student 3, Server Student 4 |
+
+`MoveToPose`: Zielpose mit Frame, `detection_id`, `velocity_scaling` in (0, 1] und `mock_mode`.
+Student 4 bestimmt anhand der Pose einen zulässigen Pfad und übernimmt die Ausführung.
+Die Testwerte für Ablage und Home sind Platzhalter und werden nicht an echte Hardware gesendet.
+`SetGripper`: `OPEN=0`, `CLOSE=1`, `mock_mode`. Die konkrete Greiferhardware wird separat festgelegt.
+
+Beide Actions liefern Fortschritt von 0 bis 1 und eine lesbare Phase.
+Erfolg erfordert den Action-Status `SUCCEEDED`, `success=true` und `error_code=OK`.
+Ein Abbruch wird über die ROS-Action-Cancel-Anfrage angefordert und muss vom Server quittiert werden.
+Jeder Auftrag besitzt automatisch eine ROS-Goal-UUID; Ergebnisse werden dem zugehörigen Auftrag zugeordnet.
+
+Student 4 implementiert vor echter Ausführung Frame-/Poseprüfung, Arbeitsraum, Kollisionen,
+Singularitäten, Geschwindigkeit und Greifergrenzen sowie das abgestimmte Testverfahren.
+Der Mock-Server nimmt nur Mock-Aufträge an und hat keinen UR-Treiber oder Netzwerkzugang zum Roboter.
+
+## Dienste und Zustände der vorhandenen Steuerung
+
+`start_cycle`, `stop_cycle`, `reset_cycle`: `std_srvs/srv/Trigger`.
+Die Antwort quittiert Start/Stopp/Reset; sie ist keine Bestätigung eines vollständigen Greifvorgangs.
+Zustände: `IDLE`, `SEARCH_OBJECT`, `MOVE_TO_OBJECT`, `GRIP_OBJECT`, `MOVE_TO_TARGET`,
+`RELEASE_OBJECT`, `RETURN_HOME`, `FINISHED`, `STOPPED`, `ERROR`.
+
+Student 3 hat einen String-Prototypen geliefert. Der neue `control_mock_bridge` verbindet diesen
+für Integrationstests mit den typisierten Greifzielen und Actions; sein Namespace ist `/mock_v1/`.
+Er friert die gewählte Pose für den Zyklus ein und ignoriert nach STOP verspätete Action-Ergebnisse.
+Neue Ziele sind höchstens 2 Sekunden alt; mehr als 0,1 Sekunden in der Zukunft wird verworfen.
+Die Mindestkonfidenz beträgt im Beispiel 0,70. Netzwerkgeräte benötigen synchronisierte Uhren.
+
+Student 3 ersetzt anschließend im eigenen Node die String-Anbindung direkt durch:
+
+1. Subscriber auf `PickTargetArray`, einschließlich Alter, Frame, Konfidenz und Mock-Kennzeichnung.
+2. `ActionClient(MoveToPose, 'motion/move_to_pose')` für die drei Bewegungszustände.
+3. `ActionClient(SetGripper, 'gripper/set_state')` für Öffnen und Schließen.
+4. Goal-UUID-Zuordnung, Zeitlimit, Abbruchquittierung und bestätigten Stillstand vor RESET.
+
+Der Adapter ist ausschließlich für den Mock-Test. Ein Software-Stopp ersetzt keinen Not-Halt.
+
+## Sofort gemeinsam testen
+
+Im Ubuntu-24.04-Terminal:
+
+```bash
+cd ~/robotik_ws
+source /opt/ros/jazzy/setup.bash
+rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch project_bringup team_mock.launch.py
+```
+
+Im zweiten Terminal nach Laden beider `setup.bash`-Dateien:
+
+```bash
+ros2 topic list
+ros2 interface show project_interfaces/msg/PickTargetArray
+ros2 service call /mock_v1/start_cycle std_srvs/srv/Trigger '{}'
+ros2 topic echo /mock_v1/system_state
+```
+
+Der gemeinsame Test durchläuft Erkennung, Bewegung und Greifen mit synthetischen Daten bis `FINISHED`.
+Optional: `ros2 launch project_bringup team_mock.launch.py dashboard:=true` startet auch die vorhandene Oberfläche.
+Der Launch startet keinen echten Roboter. Den bestehenden `mock_robot` nicht zusätzlich im gleichen Namespace starten.
+
+## Netzwerk und offene Absprachen
+
+Alle Entwickler verwenden ROS 2 Jazzy. PC und Pi erhalten dieselbe `ROS_DOMAIN_ID`,
+zunächst 42, vorbehaltlich der Vergabe im Labor. Andere Gruppen brauchen andere IDs.
+Die tatsächliche Verbindung zwischen WSL, Pi und Labornetz wird nach dem Pi-Start separat geprüft.
+Ein lokaler Mock-Test beweist noch keinen Datenaustausch über das Netzwerk.
+
+Noch mit den Studenten abzustimmen: Klassenliste, Kamera/Greifer, Frames, Greifpose/Anfahrpfad,
+Ablage und Home, Latenz-/Konfidenzgrenzen, Sicherheitsfreigabe und Hardware-Reset.
+
+## Nachweis
+
+Der PC-Build und die Integrationstests sind in [TESTERGEBNISSE_V1.md](TESTERGEBNISSE_V1.md) dokumentiert.

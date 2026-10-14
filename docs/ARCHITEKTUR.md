@@ -32,3 +32,10 @@ Die Bedienoberfläche zeigt Zustände und Ergebnisse an und gibt Bedienaufträge
 Student 3 hat `src/student3/` als `ament_python`-Paket `project_control` mit FSM, Dashboard und isoliertem Mock angelegt. Die dort verwendeten Topics und Textkommandos dienen nur lokalen Mock-Tests und sind keine verbindlichen Hardware-Schnittstellen. Siehe [Schnittstellenvertrag project_control](../src/student3/CONTROL_INTERFACE.md).
 
 Die Hardware-Schnittstellen sind noch nicht verbindlich festgelegt. Paket-Maintainer und Lizenzangabe in `src/student3/package.xml` sind vor einer Veroeffentlichung ebenfalls einzutragen.
+
+## Implementierter Schnittstellenentwurf V1
+
+Der konkrete Vertrag mit Topic-Namen, Nachrichtentypen, Actions, QoS, Frames, Einheiten und
+Verantwortlichkeiten steht in [SCHNITTSTELLEN_V1.md](SCHNITTSTELLEN_V1.md).
+Der gemeinsame Mock-Launch prueft die Bausteine einschliesslich der vorhandenen Ablaufsteuerung.
+Der Vertrag ist eine Arbeitsgrundlage fuer die Teamabstimmung; Hardwareparameter bleiben offen.
