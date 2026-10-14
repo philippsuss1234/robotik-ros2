@@ -41,7 +41,35 @@ def stamp(header):
     return header.stamp.sec, header.stamp.nanosec
 
 
+def verify_invalid_dashboard_argument():
+    """Reject malformed launch input without leaving any background nodes."""
+    with tempfile.TemporaryFile(mode='w+') as log:
+        process = subprocess.Popen(
+            ['ros2', 'launch', 'project_bringup', 'team_mock.launch.py', 'dashboard:=true~'],
+            stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            process.wait(timeout=15)
+            log.seek(0)
+            output = log.read()
+            assert process.returncode != 0, output
+            assert 'not valid' in output, output
+            try:
+                os.killpg(process.pid, 0)
+            except ProcessLookupError:
+                pass
+            else:
+                raise AssertionError('Invalid launch input left background processes running')
+            print('PASS: invalid dashboard argument rejected before any nodes start')
+        finally:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+
+
 def main():
+    verify_invalid_dashboard_argument()
     with tempfile.TemporaryFile(mode='w+') as log:
         process = subprocess.Popen(
             ['ros2', 'launch', 'project_bringup', 'team_mock.launch.py'],
