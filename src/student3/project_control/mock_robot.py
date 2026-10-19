@@ -32,6 +32,12 @@ class MockRobotNode(Node):
         self.ready_pub.publish(message)
 
     def state_callback(self, message):
+        if message.data == 'IDLE':
+            self.detection_sent = False
+            self.pending_command = None
+            self.pending_status_pub = None
+            self.command_due_at = None
+            return
         if message.data != 'SEARCH_OBJECT' or self.detection_sent:
             return
         confidence = float(self.get_parameter('object_confidence').value)
