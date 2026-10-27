@@ -1,0 +1,7 @@
+# Tested with ROS 2 Jazzy / Ubuntu 24.04 / Python 3.12.
+# Same Ultralytics release as the team's model checkpoint.
+ultralytics==8.4.179
+numpy==1.26.4
+opencv-python==4.11.0.86
+# Required by Ubuntu's system PyNaCl metadata in this shared ROS environment.
+cffi==2.0.0

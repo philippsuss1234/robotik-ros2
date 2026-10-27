@@ -144,3 +144,13 @@ Ablage und Home, Latenz-/Konfidenzgrenzen, Sicherheitsfreigabe und Hardware-Rese
 ## Nachweis
 
 Der PC-Build und die Integrationstests sind in [TESTERGEBNISSE_V1.md](TESTERGEBNISSE_V1.md) dokumentiert.
+
+## Ergänzung vom 27. Oktober 2026
+
+Der aktuelle `cube_detection`-Node veröffentlicht jetzt `camera/image_raw` und
+`vision/detections` mit dem echten/virtuellen Aufnahmezeitstempel sowie zusätzlich den
+bestehenden String für Student 3. Der neue PC-Launch verwendet `/pc_demo`, simuliert
+ausschließlich Bewegung/Greifer und erzeugt keine kalibrierten Greifposen.
+Siehe [PC_INTEGRATION.md](PC_INTEGRATION.md).
+Die festen Greifposen und typisierten Mock-Actions des bisherigen `/mock_v1`-Tests
+bleiben ein eigener Testaufbau und werden nicht mit den Kameraergebnissen vermischt.
