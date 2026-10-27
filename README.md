@@ -105,6 +105,9 @@ Der Raspberry Pi 5 ist mit Ubuntu 24.04 und ROS 2 Jazzy eingerichtet; echte Kali
 
 ## PC-Integration mit der aktuellen Würfelerkennung
 
+**Gemeinsamer Test-Einstieg mit Codeübersicht, Testbefehlen und ZIP-Download:**
+[integration/pc-test](integration/pc-test/README.md).
+
 Die Beiträge der Studenten sind für einen gemeinsamen Test mit simulierter Bewegung verbunden.
 Der neue Start unterstützt gespeicherte Bilder und eine Webcam.
 Einrichtung und Start: [PC_INTEGRATION.md](docs/PC_INTEGRATION.md).
