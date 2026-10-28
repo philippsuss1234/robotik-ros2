@@ -1,0 +1,15 @@
+geometry_msgs/PoseStamped target
+string detection_id
+float64 velocity_scaling 0.1
+bool mock_mode true
+---
+uint16 OK=0
+uint16 INVALID_GOAL=1
+uint16 EXECUTION_FAILED=2
+uint16 CANCELLED=3
+bool success
+uint16 error_code
+string message
+---
+string phase
+float32 progress

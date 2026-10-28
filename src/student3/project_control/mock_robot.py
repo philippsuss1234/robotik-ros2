@@ -10,6 +10,7 @@ class MockRobotNode(Node):
 
     def __init__(self):
         super().__init__('mock_robot')
+        self.declare_parameter('enable_detection', True)
         self.declare_parameter('failure_command', 'none')
         self.declare_parameter('object_confidence', 0.99)
         self.ready_pub = self.create_publisher(Bool, 'robot_ready', 10)
@@ -38,7 +39,8 @@ class MockRobotNode(Node):
             self.pending_status_pub = None
             self.command_due_at = None
             return
-        if message.data != 'SEARCH_OBJECT' or self.detection_sent:
+        if (not self.get_parameter('enable_detection').value
+                or message.data != 'SEARCH_OBJECT' or self.detection_sent):
             return
         confidence = float(self.get_parameter('object_confidence').value)
         detection = String()

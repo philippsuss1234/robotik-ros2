@@ -152,6 +152,8 @@ class StateMachineNode(Node):
     def object_callback(self, msg: String):
         if self.state != State.SEARCH_OBJECT:
             return
+        if msg.data == 'NOT_FOUND':
+            return
         valid, details = self.parse_mock_detection(msg.data)
         if not valid:
             self.get_logger().warning('Ungueltige oder unsichere Erkennung verworfen.')

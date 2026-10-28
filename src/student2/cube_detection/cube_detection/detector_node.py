@@ -1,104 +1,166 @@
-
-import os
+"""YOLO camera/image source with ROS outputs; contains no robot connection."""
+import math
 from pathlib import Path
 
 import cv2
 import rclpy
+from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
-from std_msgs.msg import String
-from ultralytics import YOLO
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
+from std_msgs.msg import Header, String
+from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
 
 class CubeDetectorNode(Node):
     def __init__(self):
         super().__init__("cube_detector")
+        self.camera = None
+        self.show_image = False
+        try:
+            self.configure()
+        except Exception:
+            self.destroy_node()
+            raise
 
-        self.declare_parameter("model_path", "")
-        self.declare_parameter("camera_index", 0)
-        self.declare_parameter("confidence_threshold", 0.70)
+    def configure(self):
+        default_model = str(Path(get_package_share_directory("cube_detection")) /
+                            "models" / "cube_detector_best.pt")
+        defaults = {
+            "model_path": default_model, "camera_index": 0, "image_path": "",
+            "confidence_threshold": 0.70, "show_image": False,
+            "frame_period": 0.2, "device": "cpu",
+        }
+        for name, default in defaults.items():
+            self.declare_parameter(name, default)
+        value = lambda name: self.get_parameter(name).value
+        model_path = Path(value("model_path")).expanduser()
+        image_path = value("image_path")
+        self.confidence_threshold = float(value("confidence_threshold"))
+        self.show_image = value("show_image")
+        self.device = value("device")
+        period = float(value("frame_period"))
+        if not math.isfinite(period) or period <= 0:
+            raise ValueError("frame_period muss endlich und größer als 0 sein.")
+        if not math.isfinite(self.confidence_threshold) or not 0 < self.confidence_threshold <= 1:
+            raise ValueError("confidence_threshold muss zwischen 0 (exklusiv) und 1 liegen.")
+        if not model_path.is_file():
+            raise FileNotFoundError(f"YOLO-Modell nicht gefunden: {model_path}")
+        self.static_frame = None
+        if image_path:
+            self.static_frame = cv2.imread(str(Path(image_path).expanduser()))
+            if self.static_frame is None:
+                raise ValueError(f"Bilddatei nicht lesbar: {image_path}")
+        # Imported only for the actual detector; the ROS-only integration needs no YOLO.
+        from ultralytics import YOLO
+        self.model = YOLO(str(model_path))
+        if self.static_frame is None:
+            self.camera = cv2.VideoCapture(value("camera_index"))
+            if not self.camera.isOpened():
+                raise RuntimeError("Die Webcam konnte nicht geöffnet werden.")
+        self.publisher = self.create_publisher(String, "detected_object", 10)
+        self.detections_pub = self.create_publisher(Detection2DArray, "vision/detections", 10)
+        self.image_pub = self.create_publisher(Image, "camera/image_raw", qos_profile_sensor_data)
+        self.frame_number = 0
+        self.create_timer(period, self.process_frame)
+        source = "wiederholte Bilddatei" if self.static_frame is not None else "USB-Kamera"
+        self.get_logger().info(f"Würfelerkennung bereit: {source}; Bewegung ist hier nicht angebunden.")
 
-        model_path = self.get_parameter("model_path").value
-        camera_index = self.get_parameter("camera_index").value
-        self.confidence_threshold = (
-            self.get_parameter("confidence_threshold").value
-        )
-
-        if not model_path or not Path(model_path).is_file():
-            raise FileNotFoundError(
-                "YOLO-Modell nicht gefunden. "
-                "Bitte den Parameter model_path korrekt setzen."
-            )
-
-        self.model = YOLO(model_path)
-        self.camera = cv2.VideoCapture(camera_index)
-
-        if not self.camera.isOpened():
-            raise RuntimeError("Die Webcam konnte nicht geöffnet werden.")
-
-        self.publisher = self.create_publisher(
-            String, "detected_object", 10
-        )
-        self.timer = self.create_timer(0.1, self.process_frame)
-
-        self.get_logger().info("Würfelerkennung gestartet.")
-
-    def process_frame(self):
-        success, frame = self.camera.read()
-        if not success:
-            self.get_logger().warning("Kein Kamerabild verfügbar.")
-            return
-
-        results = self.model.predict(
-            source=frame,
-            conf=self.confidence_threshold,
-            verbose=False,
-        )
-
+    def publish_results(self, results, header):
+        array = Detection2DArray()
+        array.header = header
+        for result in results:
+            if result.boxes is None:
+                continue
+            for box in result.boxes:
+                confidence = float(box.conf[0].item())
+                x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
+                if (not all(math.isfinite(v) for v in (confidence, x1, y1, x2, y2))
+                        or not self.confidence_threshold <= confidence <= 1
+                        or x2 <= x1 or y2 <= y1):
+                    continue
+                class_id = str(result.names[int(box.cls[0].item())])
+                if not class_id or any(c in class_id for c in ";\r\n"):
+                    continue
+                detection = Detection2D()
+                detection.header = header
+                detection.id = f"frame_{self.frame_number}_object_{len(array.detections)}"
+                detection.bbox.center.position.x = (x1 + x2) / 2
+                detection.bbox.center.position.y = (y1 + y2) / 2
+                detection.bbox.size_x = x2 - x1
+                detection.bbox.size_y = y2 - y1
+                hypothesis = ObjectHypothesisWithPose()
+                hypothesis.hypothesis.class_id = class_id
+                hypothesis.hypothesis.score = confidence
+                detection.results.append(hypothesis)
+                array.detections.append(detection)
+        self.detections_pub.publish(array)
         message = String()
         message.data = "NOT_FOUND"
-
-        for result in results:
-            if result.boxes is not None and len(result.boxes) > 0:
-                best_index = int(result.boxes.conf.argmax().item())
-                confidence = float(
-                    result.boxes.conf[best_index].item()
-                )
-                message.data = (
-                    f"FOUND;class=Cube;confidence={confidence:.3f}"
-                )
-                break
-
+        if array.detections:
+            best = max((d.results[0].hypothesis for d in array.detections),
+                       key=lambda h: h.score)
+            # Keep full precision so rounding cannot promote a score past the FSM threshold.
+            message.data = f"FOUND;class={best.class_id};confidence={best.score}"
         self.publisher.publish(message)
 
-        display = results[0].plot()
-        cv2.imshow("Cube Detection", display)
-
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-            self.get_logger().info(
-                "Zum Beenden bitte den Prozess im Terminal stoppen."
-            )
+    def process_frame(self):
+        if self.static_frame is not None:
+            frame = self.static_frame.copy()
+        else:
+            success, frame = self.camera.read()
+            if not success:
+                self.get_logger().warning("Kein Kamerabild verfügbar.", throttle_duration_sec=5)
+                header = Header(stamp=self.get_clock().now().to_msg(),
+                                frame_id="camera_optical_frame")
+                self.publish_results([], header)
+                return
+        header = Header(stamp=self.get_clock().now().to_msg(), frame_id="camera_optical_frame")
+        self.frame_number += 1
+        image = Image(header=header, height=frame.shape[0], width=frame.shape[1],
+                      encoding="bgr8", is_bigendian=0, step=frame.shape[1] * 3,
+                      data=frame.tobytes())
+        self.image_pub.publish(image)
+        try:
+            results = self.model.predict(source=frame, conf=self.confidence_threshold,
+                                         verbose=False, device=self.device)
+            self.publish_results(results, header)
+        except Exception as error:
+            self.get_logger().error(f"Erkennung fehlgeschlagen: {error}", throttle_duration_sec=5)
+            self.publish_results([], header)
+            return
+        if self.show_image:
+            cv2.imshow("Cube Detection", results[0].plot())
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                raise KeyboardInterrupt
 
     def destroy_node(self):
-        if hasattr(self, "camera") and self.camera is not None:
+        if self.camera is not None:
             self.camera.release()
-        cv2.destroyAllWindows()
+        if self.show_image:
+            cv2.destroyAllWindows()
         super().destroy_node()
 
 
 def main(args=None):
     rclpy.init(args=args)
     node = None
-
+    exit_code = 0
     try:
         node = CubeDetectorNode()
         rclpy.spin(node)
-    except (RuntimeError, FileNotFoundError) as error:
-        print(f"Fehler: {error}")
+    except KeyboardInterrupt:
+        pass
+    except Exception as error:
+        print(f"Erkennung konnte nicht gestartet werden: {error}", flush=True)
+        exit_code = 1
     finally:
         if node is not None:
             node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+    if exit_code:
+        raise SystemExit(exit_code)
 
 
 if __name__ == "__main__":
