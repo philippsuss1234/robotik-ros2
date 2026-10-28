@@ -11,7 +11,7 @@ setup(
         ('share/ament_index/resource_index/packages',
          ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
-        ('share/' + package_name + '/models', ['../cube_detector_best.pt']),
+        ('share/' + package_name + '/models', ['models/cube_detector_best.pt']),
         (
             'share/' + package_name + '/launch',
             ['launch/cube_detection.launch.py'],
