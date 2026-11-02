@@ -82,3 +82,13 @@ und colcon findet keine doppelten Paketkopien.
 Positive Erkennungen im automatischen PC-Test sind kontrollierte Testdaten.
 Der Test belegt den Nachrichtenfluss und Ablauf, keine Erkennungsgenauigkeit,
 kalibrierte Greifpose oder Hardwarefreigabe.
+
+## Ergänzung: echte Kamera auf dem Raspberry Pi
+
+Der weiterentwickelte Aufbau wurde am 2. November 2026 direkt auf dem Pi mit Logitech C270
+geprüft. Ein echter Würfel löste den simulierten Zyklus bis FINISHED aus; die leere Szene
+führte zum erwarteten Suchzeitlimit.
+[Pi-Testbericht und Bedienung](../../docs/PI_TEST_2026-11-02.md).
+
+Der oben verlinkte ZIP-/Tag-Stand vom 27. Oktober bleibt als ursprünglicher PC-Test erhalten.
+Für den neuen Pi-Aufbau den aktuellen Integrationsbranch bzw. den nach Review aktualisierten main verwenden.
