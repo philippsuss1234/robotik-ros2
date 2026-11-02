@@ -42,3 +42,13 @@ Die Transformation in Roboter-Basiskoordinaten,
 Kamerakalibrierung und Posenberechnung übernimmt Student 4.
 
 Die Bildkoordinaten sind keine Roboterkoordinaten.
+
+## Namespace beim gemeinsamen Start
+
+Die obigen absoluten Namen gelten beim Einzelstart ohne Namespace.
+Der gemeinsame Start über team_pc.launch.py verwendet den Namespace /pc_demo:
+Pixelkoordinaten kommen dann auf /pc_demo/vision/detections an, der Steuerungs-String
+auf /pc_demo/detected_object. Student 4 muss den gleichen Namespace bzw. passende Remappings verwenden.
+
+Der gemeinsame Livekamera-Test auf dem Pi vom 2. November ist unter
+[PI_TEST_2026-11-02.md](../../docs/PI_TEST_2026-11-02.md) dokumentiert.

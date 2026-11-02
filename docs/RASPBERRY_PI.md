@@ -82,3 +82,9 @@ Strg+C im zugehörigen Terminal beendet den Aufbau.
   Mock-Prozesse wurden gezielt beendet; anschließend war der vollständige Zyklus erfolgreich.
 
 Echte Kamera, KI, Kalibrierung und Roboterhardware sind noch nicht angeschlossen.
+
+## Vision und echte Kamera auf dem Pi
+
+Am 2. November 2026 wurden die separate CPU-Umgebung, der Build aller sechs Pakete,
+die automatischen Tests und ein echter Kamerazyklus auf diesem Pi geprüft.
+Details, Bedienung und Messgrenzen: [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02.md).

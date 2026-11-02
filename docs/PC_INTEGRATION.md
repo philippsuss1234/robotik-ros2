@@ -1,7 +1,8 @@
 # PC-Vorbereitung und gemeinsamer Erkennungstest
 
 Stand: 27. Oktober 2026. Getestet auf Ubuntu 24.04 / WSL 2, ROS 2 Jazzy, Python 3.12.
-Der Raspberry Pi ist bis Donnerstag, 29. Oktober, nicht verfügbar.
+Der Raspberry Pi war bei dieser PC-Vorbereitung noch nicht verfügbar. Die anschließende
+ARM64- und Livekamera-Prüfung ist in [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02.md) dokumentiert.
 
 ## Was zusammengeführt wurde
 
@@ -17,7 +18,7 @@ Der Raspberry Pi ist bis Donnerstag, 29. Oktober, nicht verfügbar.
 - Der doppelte detector_node.py-Einstieg verweist auf die gepflegte Paketimplementierung.
 
 Der Modellpfad stammt aus dem installierten ROS-Paket. Der Quellordner darf beliebig heißen.
-Das vorhandene Modell wird beim Build aus src/student2/cube_detector_best.pt installiert;
+Das vorhandene Modell wird beim Build aus src/student2/cube_detection/models/cube_detector_best.pt installiert;
 die Gewichte wurden nicht verändert. Das Kameragerät und ein abweichender Modellpfad sind Parameter.
 
 ## Einrichtung auf dem PC
@@ -47,7 +48,7 @@ Die getesteten Hauptversionen sind:
 | NumPy | 1.26.4 |
 | OpenCV | 4.11.0.86 |
 
-ARM64-Abhängigkeiten müssen am Donnerstag auf dem Pi separat installiert und geprüft werden.
+Die hier genannten Vision-Versionen sind inzwischen auch auf ARM64 geprüft; siehe den Pi-Testbericht vom 2. November.
 Die CPU-Wheels für den PC belegen einschließlich Umgebung mehrere hundert MB.
 
 ## Tests ohne Kamera oder gespeichertes Würfelfoto

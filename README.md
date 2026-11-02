@@ -116,3 +116,10 @@ Nach der Einrichtung prüft `bash scripts/test_pc.sh` den Aufbau ohne Kamera.
 Mit `--dashboard` zeigt derselbe Test die Oberfläche während des automatisierten Ablaufs.
 Die positiven Erkennungen dieses Tests sind kontrollierte Testdaten und kein Genauigkeitsnachweis.
 Ergebnisse: [PC-Test vom 27. Oktober](docs/TESTERGEBNISSE_PC_2026-10-27.md).
+
+## Raspberry Pi: Livekamera geprüft am 2. November 2026
+
+Der gemeinsame Aufbau wurde auf dem Raspberry Pi 5 mit CPU-PyTorch gebaut und getestet.
+Ein echter Würfel löste den vollständigen simulierten Zyklus aus; die leere Szene führte
+wie erwartet zum Suchzeitlimit. Installation, Messwerte und nächste Schritte:
+[PI_TEST_2026-11-02.md](docs/PI_TEST_2026-11-02.md).
