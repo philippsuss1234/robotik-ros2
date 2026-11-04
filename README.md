@@ -1,118 +1,92 @@
 # Robotikprojekt mit ROS 2 Jazzy
 
-Gemeinsames Studienprojekt für vier Studenten: kameraunterstütztes Pick-and-Place mit einem UR-Roboter.
-Dieses Repository enthält Quellcode, Konfigurationen und Projektdokumentation.
+Gemeinsames Studienprojekt für vier Studenten: kameragestütztes Pick-and-Place mit einem UR5.
+Dieses private Repository enthält Quellcode, Startskripte, Schnittstellen und Projektdokumentation.
 
-## Entwicklungsumgebung
+## Aktueller Stand – 4. November 2026
 
-- Ubuntu 24.04 (auf Philipps PC unter WSL 2)
-- ROS 2 Jazzy Desktop
-- Python / C++, Git, colcon und rosdep
+Der Raspberry Pi 5 läuft mit Ubuntu 24.04.5 ARM64 und ROS 2 Jazzy. Am **2. November 2026**
+wurde der gemeinsame Aufbau mit echter Logitech-C270-Kamera und echter YOLO-Erkennung geprüft.
+Ein Würfel löste den Ablauf bis `FINISHED` aus. Ohne Würfel führte das Suchzeitlimit zum
+erwarteten Fehler `E002`. STOP und RESET sind geprüft und in den Demoaufnahmen dokumentiert.
 
-Der Raspberry Pi 5 (8 GB) ist eingerichtet. Kamera-/Roboteranbindung und Greifer werden mit dem Labor abgestimmt.
+**Bewegung und Greifer sind simuliert.** Kalibrierte Greifposen und echte Roboteransteuerung
+sind noch nicht integriert. Die Objekterkennung stammt von Student 2, Zustandsmaschine und
+Bedienoberfläche von Student 3; Student 1 übernimmt Infrastruktur und gemeinsame Integration.
+
+- [Projektstand, Beitrag von Student 1 und nächste Aufgaben](docs/PROJEKTSTAND_2026-11-04.md)
+- [Pi-Testbericht mit Messwerten und Grenzen](docs/PI_TEST_2026-11-02.md)
+- [Demonstrationsvideos für den 5. November](docs/PROJEKTSTAND_2026-11-04.md#demonstrationsvideos)
 
 ## Aufgabenverteilung
 
-| Zuständigkeit | Aufgaben | Vorgesehene ROS-Pakete |
+| Zuständigkeit | Aufgaben | Pakete / Bereiche |
 |---|---|---|
-| Student 1 – Philipp | Systemarchitektur, ROS, Git, Netzwerk, Kameraanbindung und Integration | `project_bringup`, `project_interfaces` |
-| Student 2 | Bilderkennung | `cube_detection`; `project_vision` als Mock |
+| Student 1 – Philipp | Linux/ROS, Git, Netzwerkvorbereitung, Kameraanbindung, Schnittstellen, Integration und Tests | `project_bringup`, `project_interfaces`, `scripts/`, `tests/`, `docs/` |
+| Student 2 | Würfelerkennung und Modell | `cube_detection`; `project_vision` als eigener Mock |
 | Student 3 | Ablaufsteuerung und Bedienoberfläche | `project_control` |
-| Student 4 | Koordinatenumrechnung und Bewegungsanbindung | `project_motion` |
+| Student 4 | Kalibrierung, Koordinatenumrechnung, Bewegung und Greifer | `project_motion` enthält bisher den gemeinsamen Mock-Aufbau |
 
-`project_control` liegt unter `src/student3/`, `cube_detection` unter `src/student2/cube_detection/`. Die übrigen Pakete enthalten die gemeinsame Integration und den typisierten Mock-Aufbau.
+`cube_detection` liegt unter `src/student2/cube_detection/`, `project_control` unter
+`src/student3/`. Die sechs ROS-Pakete bleiben gemeinsam unter `src/`; es gibt keine
+zweite Quellcodekopie im Testordner.
 
-## Ordner
+## Gemeinsame Kamera-Demo starten
 
-- `src/`: ROS-2-Pakete und Quellcode
-- `docs/`: Architektur, Einrichtung, Schnittstellen und Testergebnisse
-- `.github/`: Vorlage für Pull Requests
+Auf dem eingerichteten Pi im grafischen Ubuntu-Terminal:
 
-Die generierten Ordner `build/`, `install/` und `log/` werden nicht in Git aufgenommen.
+```bash
+cd ~/robotik_ws
+export ROS_DOMAIN_ID=0
+bash integration/pc-test/start_demo.sh camera_index:=0 show_image:=true
+```
 
-## Einstieg
+Das Startskript lädt ROS, die Projekt-venv und den Build. Es startet Kamera, Erkennung,
+Zustandsmaschine, Dashboard und simulierte Bewegung im Namespace `/pc_demo`.
+Der Ordnername `pc-test` bezeichnet den gemeinsamen Einstieg; er funktioniert auch auf dem Pi.
+Den Launch nur einmal starten.
 
-Im Ubuntu-24.04-Terminal:
+START beginnt den Zyklus, RESET setzt nach FINISHED, STOPPED oder ERROR auf IDLE zurück.
+Ohne Würfel ist `E002` nach ungefähr zehn Sekunden das erwartete Ergebnis.
+STOP ist der Software-Stopp der Simulation. Strg+C im Startterminal beendet den Aufbau.
+
+Für einen neuen Workspace oder einen erneuten Build zuerst der
+[Einrichtung für Vision und Integration](docs/PC_INTEGRATION.md#einrichtung-auf-dem-pc) folgen.
+Diese Umgebung ist auf Ubuntu 24.04 unter WSL 2 und auf dem Pi ARM64 geprüft.
+Mit Projekt-venv bauen:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
+.venv/bin/python -m colcon build --symlink-install
+```
+
+## Tests und Schnittstellen
+
+```bash
 cd ~/robotik_ws
+bash scripts/test_pc.sh
+# Optional mit Oberfläche:
+bash scripts/test_pc.sh --dashboard
 ```
 
-Auf Philipps PC ist dieser Ordner bereits vorbereitet. Andere Teammitglieder klonen das gemeinsame GitHub-Repository in ihren eigenen Workspace.
+Der automatische Test führt das echte Modell auf einem Leerbild aus. Positive Erkennungen
+werden anschließend kontrolliert im Testprozess vorgegeben. Er prüft Nachrichtenfluss
+und Ablauf; die echten Kameraversuche sind separat im Pi-Testbericht dokumentiert.
 
-Sobald eigene ROS-Pakete vorhanden sind:
+- [Kamera-/Detektor-Topics, Einrichtung und Testbefehle](docs/PC_INTEGRATION.md)
+- [Projektarchitektur: Live-Demo und typisierter Mock](docs/ARCHITEKTUR.md)
+- [Typisierte Schnittstellen V1 und Mock-Action-Test](docs/SCHNITTSTELLEN_V1.md)
+- [Fester PC-Teststand vom 27. Oktober mit ZIP-Download](integration/pc-test/README.md)
+- [PC-Testergebnisse vom 27. Oktober](docs/TESTERGEBNISSE_PC_2026-10-27.md)
 
-```bash
-rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y
-colcon build --symlink-install
-source install/setup.bash
-```
+## Weitere Dokumentation
 
-## Student 3: Mock-Ablauf testen
-
-Im grafischen ROS-2-Jazzy-Terminal im Projekt-Workspace:
-
-```bash
-source /opt/ros/jazzy/setup.bash
-cd ~/robotik_ws
-rosdep install --from-paths src --ignore-src --rosdistro jazzy -r -y
-colcon build --symlink-install
-source install/setup.bash
-ros2 launch project_control mock_demo.launch.py
-```
-
-Das Dashboard oeffnet sich zusammen mit State Machine und simuliertem Roboter im isolierten Namespace `/mock`. START sollte den simulierten Ablauf bis `FINISHED` durchlaufen. Dieser Launch ist nur fuer Mock-Tests, nicht fuer den Anschluss oder Sicherheitstest am echten Roboter.
-
-Die Zustandslogik laesst sich auch ohne ROS-Laufzeit testen:
-
-```bash
-PYTHONPATH=src/student3 python3 -m unittest discover -s src/student3/test -v
-```
-
-Details und offene Schnittstellen: [Control-Schnittstellenentwurf](src/student3/CONTROL_INTERFACE.md).
-
-## Dokumentation
-
-- [Projektaufbau und offene Punkte](docs/ARCHITEKTUR.md)
-- [Schnittstellenentwurf fuer Student 3](src/student3/CONTROL_INTERFACE.md)
+- [Entwicklungsumgebung und erster ROS-Funktionstest](docs/EINRICHTUNG.md)
+- [Raspberry Pi: Installation, SSH und Projektstart](docs/RASPBERRY_PI.md)
 - [Zusammenarbeit mit Git und GitHub](docs/ZUSAMMENARBEIT.md)
-- [Einrichtung und erste Funktionstests](docs/EINRICHTUNG.md)
+- [Schnittstellen der Ablaufsteuerung](src/student3/CONTROL_INTERFACE.md)
+- [Pixelkoordinaten für Student 4](src/student2/PIXEL_COORDINATES.md)
 
-## Aktueller Stand
-
-ROS 2 Jazzy ist auf Philipps PC installiert. Ein C++-Talker und ein Python-Listener haben erfolgreich Nachrichten ausgetauscht.
-Das gemeinsame GitHub-Repository ist [philippsuss1234/robotik-ros2](https://github.com/philippsuss1234/robotik-ros2) und ist privat. Teamzugriff und Git-Arbeitsablauf sind in `docs/ZUSAMMENARBEIT.md` beschrieben.
-
-## Gemeinsame Schnittstellen und Testbetrieb
-
-Die Pakete fuer Kamera, Erkennung, Kalibrierung und Actions sind als Testgeruest vorbereitet.
-Der vorhandene Code von Student 3 wird ueber einen Mock-Adapter eingebunden.
-
-- [Schnittstellen V1 und gemeinsamer Test](docs/SCHNITTSTELLEN_V1.md)
-- [Raspberry Pi 5 einrichten](docs/RASPBERRY_PI.md)
-
-```bash
-source /opt/ros/jazzy/setup.bash
-cd ~/robotik_ws
-colcon build --symlink-install
-source install/setup.bash
-ros2 launch project_bringup team_mock.launch.py
-```
-
-Das Beispiel verwendet synthetische Kamerabilder, feste Testposen und Mock-Action-Server.
-Der Raspberry Pi 5 ist mit Ubuntu 24.04 und ROS 2 Jazzy eingerichtet; echte Kalibrierung und Hardwareanbindung folgen.
-
-## PC-Integration mit der aktuellen Würfelerkennung
-
-**Gemeinsamer Test-Einstieg mit Codeübersicht, Testbefehlen und ZIP-Download:**
-[integration/pc-test](integration/pc-test/README.md).
-
-Die Beiträge der Studenten sind für einen gemeinsamen Test mit simulierter Bewegung verbunden.
-Der neue Start unterstützt gespeicherte Bilder und eine Webcam.
-Einrichtung und Start: [PC_INTEGRATION.md](docs/PC_INTEGRATION.md).
-
-Nach der Einrichtung prüft `bash scripts/test_pc.sh` den Aufbau ohne Kamera.
-Mit `--dashboard` zeigt derselbe Test die Oberfläche während des automatisierten Ablaufs.
-Die positiven Erkennungen dieses Tests sind kontrollierte Testdaten und kein Genauigkeitsnachweis.
-Ergebnisse: [PC-Test vom 27. Oktober](docs/TESTERGEBNISSE_PC_2026-10-27.md).
+`build/`, `install/`, `log/`, `.venv/` und lokale Aufnahmen unter `data/` werden nicht
+in Git aufgenommen. Präsentationsvideos bleiben lokal; ihre Dateinamen und Inhalte
+sind im Projektstand dokumentiert.

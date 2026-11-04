@@ -1,7 +1,8 @@
 # PC-Vorbereitung und gemeinsamer Erkennungstest
 
 Stand: 27. Oktober 2026. Getestet auf Ubuntu 24.04 / WSL 2, ROS 2 Jazzy, Python 3.12.
-Der Raspberry Pi ist bis Donnerstag, 29. Oktober, nicht verfügbar.
+Der Raspberry Pi war bei dieser PC-Vorbereitung noch nicht verfügbar. Die anschließende
+ARM64- und Livekamera-Prüfung ist in [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02.md) dokumentiert.
 
 ## Was zusammengeführt wurde
 
@@ -17,7 +18,7 @@ Der Raspberry Pi ist bis Donnerstag, 29. Oktober, nicht verfügbar.
 - Der doppelte detector_node.py-Einstieg verweist auf die gepflegte Paketimplementierung.
 
 Der Modellpfad stammt aus dem installierten ROS-Paket. Der Quellordner darf beliebig heißen.
-Das vorhandene Modell wird beim Build aus src/student2/cube_detector_best.pt installiert;
+Das vorhandene Modell wird beim Build aus src/student2/cube_detection/models/cube_detector_best.pt installiert;
 die Gewichte wurden nicht verändert. Das Kameragerät und ein abweichender Modellpfad sind Parameter.
 
 ## Einrichtung auf dem PC
@@ -47,7 +48,7 @@ Die getesteten Hauptversionen sind:
 | NumPy | 1.26.4 |
 | OpenCV | 4.11.0.86 |
 
-ARM64-Abhängigkeiten müssen am Donnerstag auf dem Pi separat installiert und geprüft werden.
+Die hier genannten Vision-Versionen sind inzwischen auch auf ARM64 geprüft; siehe den Pi-Testbericht vom 2. November.
 Die CPU-Wheels für den PC belegen einschließlich Umgebung mehrere hundert MB.
 
 ## Tests ohne Kamera oder gespeichertes Würfelfoto
@@ -133,7 +134,13 @@ aus SCHNITTSTELLEN_V1.md werden in diesem PC-Launch nicht verwendet.
 Es werden keine kalibrierten Kamera-/Roboterposen oder erfundenen CameraInfo-Matrizen erzeugt.
 Der simulierte Ready-Heartbeat besagt nur, dass das Simulationsprogramm läuft.
 
-## Donnerstag am Pi: in dieser Reihenfolge prüfen
+## Ursprüngliche Pi-Checkliste und noch offene Prüfungen
+
+Diese Checkliste entstand bei der PC-Vorbereitung am 27. Oktober. Installation, Build,
+USB-Kamera, echter Erkennungszyklus, leere Szene und eine kurze Laufzeitmessung wurden
+inzwischen auf dem Pi ausgeführt. Die Ergebnisse stehen im [Pi-Testbericht](PI_TEST_2026-11-02.md).
+Kameraausfall während eines Zyklus, Kalibrierung, Hardware und DDS zwischen PC und Pi
+sind weiterhin separat zu prüfen. Die folgende Liste beschreibt die ursprüngliche Reihenfolge:
 
 - Eigenen Pi-Stand/Änderungen sichern; bestätigten Integrationsbranch holen.
 - ROS-Abhängigkeiten und Vision-venv auf ARM64 installieren, alle sechs Pakete neu bauen.
@@ -148,8 +155,9 @@ Der simulierte Ready-Heartbeat besagt nur, dass das Simulationsprogramm läuft.
 - Falls PC und Pi gemeinsam arbeiten sollen: DDS-Verbindung, Domain-ID und Uhrensynchronisation
   separat prüfen. Der lokale PC-Test weist diese Verbindung nicht nach.
 
-Echte Kameraqualität, Pi-Leistung, kalibrierte Greifpose, Roboteranbindung und Freigaben für
-Hardwarebetrieb sind durch die PC-Tests noch nicht nachgewiesen.
+Die PC-Tests allein weisen keine Kameraqualität oder Pi-Leistung nach. Für die inzwischen
+ausgeführten realen Pi-Tests gilt der separate Testbericht; allgemeine Erkennungsqualität,
+kalibrierte Greifpose und Hardwarebetrieb sind auch damit noch nicht nachgewiesen.
 
 ## Beteiligte für den nächsten gemeinsamen Test
 

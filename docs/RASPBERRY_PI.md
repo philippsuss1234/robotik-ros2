@@ -1,9 +1,11 @@
 # Raspberry Pi 5 einrichten
 
 Hardware: Raspberry Pi 5, 8 GB RAM, leere 32-GB-microSD-Karte.
-Stand 14. Oktober 2026: Ubuntu Desktop 24.04 ARM64 und ROS 2 Jazzy sind installiert.
-Alle fünf Projektpakete wurden auf dem Pi gebaut; die sechs Integrationstests sind bestanden.
-SSH vom PC und ein vollständiger Zyklus im sichtbaren Mock-Dashboard sind geprüft.
+Aktualisiert am 4. November 2026. Ubuntu Desktop 24.04.5 ARM64 und ROS 2 Jazzy sind installiert.
+Am 2. November wurden alle sechs Projektpakete mit der CPU-Vision-Umgebung gebaut und
+die automatischen Tests sowie die echte Logitech-C270-Kamera mit YOLO geprüft.
+SSH vom PC, der positive Zyklus und das Suchzeitlimit ohne Würfel sind dokumentiert.
+Bewegung und Greifer bleiben simuliert. [Pi-Testbericht](PI_TEST_2026-11-02.md).
 
 ## Betriebssystem
 
@@ -43,7 +45,7 @@ Nach Einrichtung des SSH-Servers ist der Zugriff vom PC mit `ssh BENUTZER@PI_IP`
 Benutzer, IP-Adresse und installierte Kamera werden im Team dokumentiert.
 IP-Adressen können sich nach einem Neustart ändern; im Labor gegebenenfalls eine DHCP-Reservierung vereinbaren.
 
-## Danach prüfen
+## Prüfschritte nach einer Neuinstallation
 
 1. Jazzy-Talker und Listener auf dem Pi.
 2. Talker auf dem Pi und Listener auf dem PC; gleiche Domain-ID und passendes Netzwerk.
@@ -52,7 +54,22 @@ IP-Adressen können sich nach einem Neustart ändern; im Labor gegebenenfalls ei
 
 Pi-Installation, Netzwerkverbindung, Kamera und Roboterfreigabe sind getrennte Prüfschritte.
 
-## Aktueller Projektstart
+## Gemeinsamer Start mit echter Kamera
+
+Nach der Vision-Einrichtung aus [PC_INTEGRATION.md](PC_INTEGRATION.md) im Pi-Desktop-Terminal:
+
+```bash
+cd ~/robotik_ws
+export ROS_DOMAIN_ID=0
+bash integration/pc-test/start_demo.sh camera_index:=0 show_image:=true
+```
+
+Nur der Detektor öffnet die Kamera. Der Launch verbindet die Erkennung mit Dashboard,
+Zustandsmaschine und simulierter Bewegung unter `/pc_demo`. Ohne Würfel ist E002 nach
+dem Suchzeitlimit das erwartete Verhalten. Kamera/Erkennung sind real; Kalibrierung und
+echte Bewegungs-/Greiferanbindung stehen aus.
+
+## Verbindung und separater Mock-Test
 
 Benutzer: `roboterprojekt`; Rechnername: `roboterprojekt-desktop`.
 Die im Heimnetz am 14. Oktober 2026 ermittelte IP-Adresse ist `192.168.178.101`;
@@ -81,4 +98,12 @@ Strg+C im zugehörigen Terminal beendet den Aufbau.
 - Doppelte Motion-Server führten zu `action goal rejected` und E005. Die alten
   Mock-Prozesse wurden gezielt beendet; anschließend war der vollständige Zyklus erfolgreich.
 
-Echte Kamera, KI, Kalibrierung und Roboterhardware sind noch nicht angeschlossen.
+Der oben beschriebene `team_mock`-Launch verwendet synthetische Daten. Für die inzwischen
+geprüfte echte Kamera und KI den gemeinsamen Kamera-Start verwenden. Kalibrierung und
+echte Roboter-/Greiferhardware sind weiterhin nicht integriert.
+
+## Vision und echte Kamera auf dem Pi
+
+Am 2. November 2026 wurden die separate CPU-Umgebung, der Build aller sechs Pakete,
+die automatischen Tests und ein echter Kamerazyklus auf diesem Pi geprüft.
+Details, Bedienung und Messgrenzen: [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02.md).
