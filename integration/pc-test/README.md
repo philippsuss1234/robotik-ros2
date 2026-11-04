@@ -32,8 +32,9 @@ Codeversion enthält bereits die ausführliche PC-Anleitung unter docs/PC_INTEGR
 - Das Dashboard ist im gemeinsamen ROS-Namespace /pc_demo eingebunden.
 
 Alle sechs ROS-Pakete bauen. Die bisherigen sechs Integrationstests und vier
-Zustandslogiktests bestehen ebenfalls. Echte Würfelfotos und Kamerabetrieb auf dem Pi
-bleiben für Donnerstag zu prüfen.
+Zustandslogiktests bestehen ebenfalls. Beim ursprünglichen Teststand vom 27. Oktober
+waren echte Würfelfotos und der Pi-Kamerabetrieb noch offen. Der nachfolgende Livekamera-Test
+vom 2. November ist unten verlinkt; der historische Tag bleibt unverändert.
 
 ## Direkt testen
 
@@ -91,4 +92,6 @@ führte zum erwarteten Suchzeitlimit.
 [Pi-Testbericht und Bedienung](../../docs/PI_TEST_2026-11-02.md).
 
 Der oben verlinkte ZIP-/Tag-Stand vom 27. Oktober bleibt als ursprünglicher PC-Test erhalten.
-Für den neuen Pi-Aufbau den aktuellen Integrationsbranch bzw. den nach Review aktualisierten main verwenden.
+Für den weiterentwickelten Pi-Aufbau den aktuellen `main` verwenden.
+Projektstatus, Beitrag von Student 1 und Präsentationsvideos:
+[Projektstand vom 4. November](../../docs/PROJEKTSTAND_2026-11-04.md).

@@ -1,45 +1,44 @@
 # Entwicklungsumgebung und Tests
 
-## Philipps PC
+Dokumentationsstand: 4. November 2026. Erste PC-Einrichtung am 7. Oktober;
+Pi-/Kameranachweis vom 2. November: [Pi-Testbericht](PI_TEST_2026-11-02.md).
 
-Stand: 7. Oktober 2026.
+## Eingerichtete Systeme
 
-- Windows mit WSL 2
-- Projektumgebung: Ubuntu 24.04
-- ROS 2 Jazzy Desktop einschließlich RViz
-- Git, colcon und rosdep installiert
-- Jazzy wird in neuen Ubuntu-24.04-Bash-Terminals automatisch geladen
-- `rosdep` wurde initialisiert und der Jazzy-Cache aktualisiert
+- Philipps PC: Windows mit WSL 2, Projektumgebung Ubuntu 24.04 und ROS 2 Jazzy Desktop einschließlich RViz.
+- Raspberry Pi 5, 8 GB: Ubuntu 24.04.5 ARM64 und ROS 2 Jazzy; SSH-Zugriff vom PC eingerichtet.
+- Git, colcon und rosdep für gemeinsamen Quellcode, Builds und Abhängigkeiten.
+- Separate Projekt-venv mit Zugriff auf die systemweiten ROS-Module und CPU-PyTorch für die Erkennung.
 
-Ubuntu 26.04 ist zusätzlich vorhanden; das Robotikprojekt verwendet Ubuntu 24.04.
+Ubuntu 26.04 ist zusätzlich auf dem PC vorhanden; dieses Robotikprojekt verwendet Ubuntu 24.04.
+Die Einrichtung und der Build der Vision-Pakete sind in [PC_INTEGRATION.md](PC_INTEGRATION.md)
+beschrieben. Auf dem Pi gelten zusätzlich die Hinweise in [RASPBERRY_PI.md](RASPBERRY_PI.md).
 
-## ROS überprüfen
+## Erster ROS-Funktionstest
+
+Im Ubuntu-24.04-Terminal:
 
 ```bash
+source /opt/ros/jazzy/setup.bash
 echo "$ROS_DISTRO"
-```
-
-Erwartet: `jazzy`.
-
-In einem Ubuntu-24.04-Terminal:
-
-```bash
 ros2 run demo_nodes_cpp talker
 ```
 
-In einem zweiten Ubuntu-24.04-Terminal:
+In einem zweiten Terminal nach Laden derselben ROS-Umgebung:
 
 ```bash
 ros2 run demo_nodes_py listener
 ```
 
-Erwartet: Der Listener meldet empfangene `Hello World`-Nachrichten. Beenden mit Strg+C in beiden Terminals.
-Dieser Test wurde auf Philipps PC erfolgreich durchgeführt.
+Erwartet: `jazzy` als Distribution und empfangene Hello-World-Nachrichten.
+Dieser Austausch zwischen C++-Talker und Python-Listener wurde auf Philipps PC erfolgreich geprüft.
+Beenden mit Strg+C in beiden Terminals.
 
-## Noch zu prüfen
+## Inzwischen ebenfalls geprüft
 
-- Einrichtung auf den Rechnern der drei anderen Studenten
-- Betriebssystem und ROS-Version des Raspberry Pi
-- Nachrichtenaustausch zwischen den Geräten im Labornetz
-- Kameratreiber und Kamerabilder
-- Roboteranbindung und gemeinsame Startdateien
+Alle sechs Projektpakete wurden auf dem Pi gebaut. Die automatisierten Mock-/Integrationstests
+und der gemeinsame Livekamera-Aufbau sind geprüft; Details und Grenzen stehen im Pi-Testbericht.
+Der gemeinsame Start erfolgt über `integration/pc-test/start_demo.sh`.
+
+Noch offen bleiben die Einrichtung auf allen weiteren Teamrechnern, DDS-Nachrichtenaustausch
+zwischen PC und Pi im Labornetz, Kalibrierung sowie echte Roboter-/Greiferanbindung.

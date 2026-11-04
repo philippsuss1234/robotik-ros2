@@ -3,6 +3,14 @@
 Stand: 14. Oktober 2026. Implementierter Arbeitsentwurf für die vier Aufgabenbereiche.
 Änderungen an Namen, Nachrichtentypen und Einheiten werden gemeinsam in diesem Dokument vereinbart.
 
+**Einordnung am 4. November 2026:** Dieses Dokument beschreibt den typisierten Mock-Vertrag
+unter `/mock_v1`. Der am 2. November geprüfte Livekamera-Aufbau läuft getrennt unter `/pc_demo`
+mit `cube_detection` und der bestehenden FOUND/NOT_FOUND-Anbindung an Student 3.
+Er verwendet keine kalibrierten Greifposen, keine `camera_info`-Kalibrierungsmatrizen und
+keine typisierten Bewegungs-Actions. Seine tatsächlichen Schnittstellen stehen in
+[PC_INTEGRATION.md](PC_INTEGRATION.md), die Testergebnisse in [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02.md).
+Objekt-IDs des aktuellen Detektors gelten pro Bild; ein bildübergreifendes Tracking ist nicht implementiert.
+
 ## Aufgaben und Datenfluss
 
 | Bereich | Eingabe | Ausgabe | Startpunkt im Code |

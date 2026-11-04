@@ -34,3 +34,7 @@ Ein Commit benötigt den richtigen Namen und die gewünschte E-Mail-Adresse des 
 
 Quellcode, Startdateien, versionierbare Konfigurationen, Einrichtung, Schnittstellen, Testverfahren und Ergebnisse.
 Große Rohaufzeichnungen werden getrennt verwaltet; in der Dokumentation wird beschrieben, wo sie liegen.
+Die beiden lokalen Demo-Videos und der aktuelle Beitrag von Student 1 sind im
+[Projektstand vom 4. November](PROJEKTSTAND_2026-11-04.md) beschrieben.
+Der eingefrorene PC-Test-Tag vom 27. Oktober bleibt ein historischer Vergleichsstand;
+für die aktuelle Pi-Integration wird `main` verwendet.

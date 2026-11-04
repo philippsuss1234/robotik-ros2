@@ -1,41 +1,56 @@
 # Projektaufbau
 
-## Geplanter Datenfluss
+Stand: 4. November 2026. Der integrierte Kamerabetrieb wurde am 2. November auf dem Pi geprüft.
 
-Kamera → Objekterkennung → Positionsberechnung → Ablaufsteuerung → Bewegungsanbindung.
-Die Bedienoberfläche zeigt Zustände und Ergebnisse an und gibt Bedienaufträge an die Ablaufsteuerung weiter.
+## Tatsächlich laufende Kamera-Demo
+
+Logitech C270 → `cube_detection` mit YOLO → Erkennung → `project_control` → simulierte Bewegung/Greifer.
+Das Dashboard zeigt Zustände und Fehler an und bietet START, STOP und RESET.
+
+Der gemeinsame Launch `team_pc.launch.py` läuft auf PC und Pi im Namespace `/pc_demo`.
+Kamera und Inference verwenden denselben Node; nur dieser öffnet das Kameragerät.
+Student 2s Erkennung veröffentlicht sowohl 2D-Boxen für die weitere Verarbeitung als auch
+den bestehenden FOUND/NOT_FOUND-String für Student 3s Steuerung.
+Die eigene erfundene Erkennung des Bewegungs-Mocks ist in diesem Launch abgeschaltet.
+
+| Verbindung | Topic / Dienst | Typ / Bedeutung |
+|---|---|---|
+| Kamera → Beobachter | `/pc_demo/camera/image_raw` | `sensor_msgs/msg/Image`, bgr8 |
+| Erkennung → Student 4 | `/pc_demo/vision/detections` | `vision_msgs/msg/Detection2DArray`, Pixelboxen, Klasse und Score |
+| Erkennung → Zustandsmaschine | `/pc_demo/detected_object` | `std_msgs/msg/String`, FOUND oder NOT_FOUND |
+| Zustandsmaschine → Dashboard | `/pc_demo/system_state`, `/pc_demo/error_status`, `/pc_demo/process_message` | `std_msgs/msg/String` |
+| Bedienung → Zustandsmaschine | `/pc_demo/start_cycle`, `/pc_demo/stop_cycle`, `/pc_demo/reset_cycle` | `std_srvs/srv/Trigger` |
+
+Frames, Zeitstempel und QoS: [PC_INTEGRATION.md](PC_INTEGRATION.md).
+Es werden noch keine kalibrierten Greifposen oder echten Kamera-Kalibrierungsmatrizen erzeugt.
+Der simulierte Ready-Heartbeat bestätigt nur das laufende Simulationsprogramm.
 
 ## Verantwortungsbereiche
 
-1. Philipp: gemeinsame Umgebung, Kamera-Node, Startkonfiguration, Git, Netzwerk und Integrationstests.
-2. Student 2: Erkennung der Gegenstände aus Kamerabildern.
+1. Philipp: Linux/ROS, Git, Netzwerkvorbereitung, Startkonfiguration, Kameraintegration, Schnittstellen und Tests.
+2. Student 2: Erkennungsmodell und Würfelerkennung.
 3. Student 3: Zustandsautomat und Bedienoberfläche.
-4. Student 4: Umrechnung in Roboterkoordinaten und Bewegungsanbindung.
+4. Student 4: Kalibrierung, Umrechnung in Roboterkoordinaten sowie Bewegungs-/Greiferanbindung.
 
-## Vor der Umsetzung gemeinsam festlegen
+## Eigener typisierter Mock-Aufbau
 
-- Kamera- und Robotermodell, Greifer, Raspberry Pi und Laborvorgaben
-- Ob der Computer dauerhaft mitarbeiten darf
-- ROS-Version auf allen beteiligten Rechnern
-- Topic-, Service- und Action-Namen und Nachrichtentypen
-- Einheiten, Zeitstempel, Koordinatensysteme und Qualitätskriterien
-- Rückmeldungen, Zeitlimits und Verhalten bei fehlenden oder veralteten Daten
+`team_mock.launch.py` ist ein separater Test unter `/mock_v1` mit synthetischen Bildern,
+festen Testposen und Mock-Action-Servern. Der Adapter verbindet die vorhandene String-Steuerung
+mit `PickTargetArray`, `MoveToPose` und `SetGripper`.
+Dieser Aufbau prüft den vorbereiteten Schnittstellenvertrag; die Livekamera-Demo verwendet
+diese typisierten Bewegungs-Actions bisher nicht.
 
-## Dokumentation der späteren Schnittstellen
+Vertrag, Einheiten und Mock-Testbefehle: [SCHNITTSTELLEN_V1.md](SCHNITTSTELLEN_V1.md).
+Die festen Testposen sind keine Kamera-zu-Roboter-Kalibrierung.
 
-| Verbindung | Thema / Auftrag | Nachrichtentyp | Koordinatensystem / Einheit | Verantwortlich |
-|---|---|---|---|---|
-| Kamera → Erkennung | Noch abzustimmen | Noch abzustimmen | Noch abzustimmen | Student 1 + 2 |
-| Erkennung → Positionsberechnung | Noch abzustimmen | Noch abzustimmen | Noch abzustimmen | Student 2 + 4 |
-| Steuerung → Bewegung | Noch abzustimmen | Noch abzustimmen | Noch abzustimmen | Student 3 + 4 |
+## Nächster Ausbau für den echten Roboter
 
-Student 3 hat `src/student3/` als `ament_python`-Paket `project_control` mit FSM, Dashboard und isoliertem Mock angelegt. Die dort verwendeten Topics und Textkommandos dienen nur lokalen Mock-Tests und sind keine verbindlichen Hardware-Schnittstellen. Siehe [Schnittstellenvertrag project_control](../src/student3/CONTROL_INTERFACE.md).
+Kamera → Erkennung → kalibrierte Positionsberechnung → Ablaufsteuerung → echte Bewegung und Greifer.
 
-Die Hardware-Schnittstellen sind noch nicht verbindlich festgelegt. Paket-Maintainer und Lizenzangabe in `src/student3/package.xml` sind vor einer Veroeffentlichung ebenfalls einzutragen.
+Offen sind insbesondere Kamerakalibrierung, Roboterframe und TCP, validierte Greifposen,
+Ablage/Home, tatsächliche Hardware-Rückmeldungen und die gemeinsame Erprobung im Labor.
+Falls PC und Pi gemeinsam ROS-Nodes ausführen sollen, wird deren DDS-Verbindung separat geprüft.
+Der vorhandene SSH-Zugriff und lokale Tests weisen diese Netzwerkkommunikation nicht nach.
 
-## Implementierter Schnittstellenentwurf V1
-
-Der konkrete Vertrag mit Topic-Namen, Nachrichtentypen, Actions, QoS, Frames, Einheiten und
-Verantwortlichkeiten steht in [SCHNITTSTELLEN_V1.md](SCHNITTSTELLEN_V1.md).
-Der gemeinsame Mock-Launch prueft die Bausteine einschliesslich der vorhandenen Ablaufsteuerung.
-Der Vertrag ist eine Arbeitsgrundlage fuer die Teamabstimmung; Hardwareparameter bleiben offen.
+[Aktueller Projektstand und Aufgaben](PROJEKTSTAND_2026-11-04.md) ·
+[Pi-Testbericht](PI_TEST_2026-11-02.md)
