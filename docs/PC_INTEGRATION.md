@@ -134,7 +134,13 @@ aus SCHNITTSTELLEN_V1.md werden in diesem PC-Launch nicht verwendet.
 Es werden keine kalibrierten Kamera-/Roboterposen oder erfundenen CameraInfo-Matrizen erzeugt.
 Der simulierte Ready-Heartbeat besagt nur, dass das Simulationsprogramm läuft.
 
-## Donnerstag am Pi: in dieser Reihenfolge prüfen
+## Ursprüngliche Pi-Checkliste und noch offene Prüfungen
+
+Diese Checkliste entstand bei der PC-Vorbereitung am 27. Oktober. Installation, Build,
+USB-Kamera, echter Erkennungszyklus, leere Szene und eine kurze Laufzeitmessung wurden
+inzwischen auf dem Pi ausgeführt. Die Ergebnisse stehen im [Pi-Testbericht](PI_TEST_2026-11-02.md).
+Kameraausfall während eines Zyklus, Kalibrierung, Hardware und DDS zwischen PC und Pi
+sind weiterhin separat zu prüfen. Die folgende Liste beschreibt die ursprüngliche Reihenfolge:
 
 - Eigenen Pi-Stand/Änderungen sichern; bestätigten Integrationsbranch holen.
 - ROS-Abhängigkeiten und Vision-venv auf ARM64 installieren, alle sechs Pakete neu bauen.
@@ -149,8 +155,9 @@ Der simulierte Ready-Heartbeat besagt nur, dass das Simulationsprogramm läuft.
 - Falls PC und Pi gemeinsam arbeiten sollen: DDS-Verbindung, Domain-ID und Uhrensynchronisation
   separat prüfen. Der lokale PC-Test weist diese Verbindung nicht nach.
 
-Echte Kameraqualität, Pi-Leistung, kalibrierte Greifpose, Roboteranbindung und Freigaben für
-Hardwarebetrieb sind durch die PC-Tests noch nicht nachgewiesen.
+Die PC-Tests allein weisen keine Kameraqualität oder Pi-Leistung nach. Für die inzwischen
+ausgeführten realen Pi-Tests gilt der separate Testbericht; allgemeine Erkennungsqualität,
+kalibrierte Greifpose und Hardwarebetrieb sind auch damit noch nicht nachgewiesen.
 
 ## Beteiligte für den nächsten gemeinsamen Test
 
