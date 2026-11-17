@@ -28,13 +28,14 @@ class DashboardNode(Node):
         self.create_subscription(String, 'system_state', self.state_callback, STATUS_QOS)
         self.create_subscription(String, 'error_status', self.error_callback, STATUS_QOS)
         self.create_subscription(String, 'process_message', self.message_callback, STATUS_QOS)
-        # 🟦 STUDENT 4: Regelmaessigen Heartbeat publizieren; Topic/Typ mit dem Adapter abstimmen.
+        self.create_subscription(Bool, 'stop_confirmed', self.stop_confirmed_callback, STATUS_QOS)
         self.create_subscription(Bool, 'robot_ready', self.robot_ready_callback, 10)
         self.state_text = 'UNBEKANNT'
         self.error_text = ''
         self.process_text = 'Verbinde...'
         self.robot_ready = False
         self.robot_ready_last_seen = None
+        self.stop_confirmed = False
         self.declare_parameter('robot_ready_timeout_sec', 1.5)
 
     def state_callback(self, msg):
@@ -45,6 +46,9 @@ class DashboardNode(Node):
 
     def message_callback(self, msg):
         self.process_text = msg.data
+
+    def stop_confirmed_callback(self, msg):
+        self.stop_confirmed = msg.data
 
     def robot_ready_callback(self, msg):
         self.robot_ready = msg.data
@@ -139,7 +143,11 @@ class DashboardApp:
         )
         self.reset_button.configure(
             state=tk.NORMAL if self.node.state_text in terminal_states and robot_ready
-            and self.node.reset_client.service_is_ready() else tk.DISABLED
+            and self.node.reset_client.service_is_ready()
+            and (
+                self.node.state_text == 'FINISHED'
+                or self.node.stop_confirmed
+            ) else tk.DISABLED
         )
         self.root.after(100, self.refresh)
 

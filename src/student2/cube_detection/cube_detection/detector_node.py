@@ -8,7 +8,7 @@ from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
-from std_msgs.msg import Header, String
+from std_msgs.msg import Header
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
 
@@ -58,7 +58,6 @@ class CubeDetectorNode(Node):
             self.camera = cv2.VideoCapture(value("camera_index"))
             if not self.camera.isOpened():
                 raise RuntimeError("Die Webcam konnte nicht geöffnet werden.")
-        self.publisher = self.create_publisher(String, "detected_object", 10)
         self.detections_pub = self.create_publisher(Detection2DArray, "vision/detections", 10)
         self.image_pub = self.create_publisher(Image, "camera/image_raw", qos_profile_sensor_data)
         self.frame_number = 0
@@ -95,14 +94,6 @@ class CubeDetectorNode(Node):
                 detection.results.append(hypothesis)
                 array.detections.append(detection)
         self.detections_pub.publish(array)
-        message = String()
-        message.data = "NOT_FOUND"
-        if array.detections:
-            best = max((d.results[0].hypothesis for d in array.detections),
-                       key=lambda h: h.score)
-            # Keep full precision so rounding cannot promote a score past the FSM threshold.
-            message.data = f"FOUND;class={best.class_id};confidence={best.score}"
-        self.publisher.publish(message)
 
     def process_frame(self):
         if self.static_frame is not None:

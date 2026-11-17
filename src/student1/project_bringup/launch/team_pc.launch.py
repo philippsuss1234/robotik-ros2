@@ -41,6 +41,8 @@ def generate_launch_description():
         Node(package="project_control", executable="mock_robot", output="screen",
              parameters=[{"enable_detection": False}],
              on_exit=shutdown("Bewegungssimulation beendet")),
+        Node(package="project_motion", executable="calibration_node", output="screen",
+             on_exit=shutdown("Kalibrierung beendet")),
         Node(package="project_control", executable="state_machine", output="screen",
              parameters=[{"object_timeout_sec": ParameterValue(LaunchConfiguration("object_timeout_sec"), value_type=float)}],
              on_exit=shutdown("Ablaufsteuerung beendet")),

@@ -13,8 +13,8 @@ ARM64- und Livekamera-Prüfung ist in [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02
 - Kamera und YOLO laufen derzeit im selben Node; nur dieser Prozess öffnet das Kameragerät.
 - Bewegungen und Greifer werden ausschließlich durch project_control/mock_robot simuliert.
   Dessen eigene erfundene Objekterkennung ist in diesem Launch ausgeschaltet.
-- Die Zustandsübergänge von Student 3 bleiben erhalten. NOT_FOUND wird als reguläres
-  Suchergebnis ohne wiederholte Warnmeldung behandelt.
+- Der Kalibrier-Node wandelt 2D-Boxen in typisierte `PickTargetArray`-Nachrichten um;
+  die Zustandsmaschine wartet bei leeren Targets bis zum Suchzeitlimit.
 - Der doppelte detector_node.py-Einstieg verweist auf die gepflegte Paketimplementierung.
 
 Der Modellpfad stammt aus dem installierten ROS-Paket. Der Quellordner darf beliebig heißen.
@@ -70,9 +70,9 @@ Geprüft werden:
 1. Ungültige Dashboard-/Anzeigewerte und fehlende Bilddatei: Abbruch ohne verwaiste Nodes.
 2. Echter gemeinsamer Launch mit installiertem Modell und Bildpfad mit Leerzeichen.
 3. Echtes Team-Modell verarbeitet ein Leerbild und veröffentlicht ROS-Nachrichten.
-4. NOT_FOUND löst trotz simulierter Roboterfreigabe keine erfundene Erkennung aus.
+4. Leere Erkennungen lösen trotz simulierter Roboterfreigabe keine erfundene Erkennung aus.
 5. Zu niedrige Konfidenz wird verworfen; fehlendes Objekt führt zum Suchzeitlimit E002.
-6. Kontrollierte YOLO-Box wird korrekt in Pixelkoordinaten und den bestehenden FOUND-String umgesetzt.
+6. Kontrollierte YOLO-Box wird korrekt in Pixelkoordinaten und ein typisiertes PickTarget umgesetzt.
 7. Zwei vollständige Zyklen bis FINISHED mit RESET dazwischen.
 8. Software-STOP bleibt wirksam; RESET stellt IDLE wieder her.
 9. Mit --dashboard: Die Oberfläche läuft im gleichen ROS-Namespace.
@@ -118,10 +118,12 @@ Alle Namen sind hier mit /pc_demo präfigiert.
 | Topic | Typ | Verwendung |
 |---|---|---|
 | camera/image_raw | sensor_msgs/msg/Image | bgr8-Kamerabild bzw. wiedergegebenes Bild; Sensor-Data-QoS |
-| vision/detections | vision_msgs/msg/Detection2DArray | Erkennung für Student 4, einschließlich Pixelbox/Klasse/Score |
-| detected_object | std_msgs/msg/String | Bestehende State Machine: FOUND;class=...;confidence=... oder NOT_FOUND |
+| vision/detections | vision_msgs/msg/Detection2DArray | Pixelboxen für den Kalibrier-Node |
+| camera/camera_info | sensor_msgs/msg/CameraInfo | Optionaler Kameraprincipalpunkt für die Kalibrierung |
+| pick_targets | project_interfaces/msg/PickTargetArray | Typisierte Greifziele für die Zustandsmaschine |
 | system_state | std_msgs/msg/String | Zustand für Dashboard |
 | error_status | std_msgs/msg/String | Fehlercode/-beschreibung |
+| stop_confirmed | std_msgs/msg/Bool | Stillstandsbestätigung von Bewegungs- und Greiferadapter |
 
 Bild und 2D-Erkennungen erhalten denselben Aufnahme-/Wiedergabezeitstempel und
 camera_optical_frame. Box-Mittelpunkt und -Größe sind Pixel. Eine leere Detection2DArray
@@ -129,9 +131,9 @@ steht für keine Erkennung. Objekt-IDs gelten nur innerhalb einer Aufnahme; Trac
 Das aktuelle Modell enthält die Klasse Cube (ID 0); Klassennamen stammen aus dem Modell. Die Übergabe an die Steuerung verwendet den höchsten
 gültigen Score und behält dessen Präzision bei.
 
-Das ist die Übergangsanbindung an Student 3s String-Prototyp. Die typisierten Bewegungs-Actions
-aus SCHNITTSTELLEN_V1.md werden in diesem PC-Launch nicht verwendet.
-Es werden keine kalibrierten Kamera-/Roboterposen oder erfundenen CameraInfo-Matrizen erzeugt.
+Die Kamera-zu-Roboter-Umrechnung ist weiterhin nur ein vereinfachter Mock und keine
+Hardwarekalibrierung. Ohne CameraInfo wird die Bildmitte aus der tatsächlichen Bildgröße
+bestimmt. Bewegungs- und Greiferstatus im PC-Launch bleiben simuliert.
 Der simulierte Ready-Heartbeat besagt nur, dass das Simulationsprogramm läuft.
 
 ## Ursprüngliche Pi-Checkliste und noch offene Prüfungen
@@ -146,7 +148,7 @@ sind weiterhin separat zu prüfen. Die folgende Liste beschreibt die ursprüngli
 - ROS-Abhängigkeiten und Vision-venv auf ARM64 installieren, alle sechs Pakete neu bauen.
   Die PC-venv nicht auf den Pi kopieren.
 - Webcam verbinden, verfügbares Gerät feststellen und Erkennung zunächst einzeln testen.
-- Kontrollieren, ob FOUND/NOT_FOUND und die 2D-Boxen zur tatsächlichen Szene passen.
+- Kontrollieren, ob 2D-Boxen und die daraus erzeugten PickTargets zur tatsächlichen Szene passen.
 - Danach den gemeinsamen Launch starten und mit Dashboard einen echten Erkennungszyklus
   mit simulierter Bewegung bis FINISHED prüfen.
 - Leere Szene, niedrige Konfidenz, Kameraausfall, STOP und RESET prüfen.
@@ -165,5 +167,5 @@ kalibrierte Greifpose und Hardwarebetrieb sind auch damit noch nicht nachgewiese
 |---|---|
 | Philipp | Build, Startkonfiguration, Kameragerät, Integrationstest und Ergebnisprotokoll |
 | Student 2 | Erkennungsqualität mit echten Würfeln prüfen; Modellklasse und Schwellwert bestätigen |
-| Student 3 | FOUND/NOT_FOUND, Dashboard, Zeitlimits und Verhalten bei STOP/RESET gemeinsam prüfen |
+| Student 3 | PickTarget-Verarbeitung, Dashboard, Zeitlimits und Verhalten bei STOP/RESET gemeinsam prüfen |
 | Student 4 | Pixelboxen/Frame übernehmen; benötigte Kamera-Kalibrierung und Greifpose definieren |

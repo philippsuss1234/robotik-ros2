@@ -14,9 +14,9 @@ def generate_launch_description():
         ),
 
         Node(
-            package='cube_detection',
-            executable='detector_node',
-            name='cube_detector',
+            package='project_vision',
+            executable='vision_mock',
+            name='vision_mock',
             output='screen'
         ),
 

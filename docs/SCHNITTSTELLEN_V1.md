@@ -4,10 +4,9 @@ Stand: 14. Oktober 2026. Implementierter Arbeitsentwurf für die vier Aufgabenbe
 Änderungen an Namen, Nachrichtentypen und Einheiten werden gemeinsam in diesem Dokument vereinbart.
 
 **Einordnung am 4. November 2026:** Dieses Dokument beschreibt den typisierten Mock-Vertrag
-unter `/mock_v1`. Der am 2. November geprüfte Livekamera-Aufbau läuft getrennt unter `/pc_demo`
-mit `cube_detection` und der bestehenden FOUND/NOT_FOUND-Anbindung an Student 3.
-Er verwendet keine kalibrierten Greifposen, keine `camera_info`-Kalibrierungsmatrizen und
-keine typisierten Bewegungs-Actions. Seine tatsächlichen Schnittstellen stehen in
+unter `/mock_v1`. Der Livekamera-Aufbau läuft getrennt unter `/pc_demo` mit `cube_detection`,
+Kalibrier-Node und typisierten `PickTargetArray`-Nachrichten an Student 3.
+Er verwendet keine validierte Hardwarekalibrierung. Seine tatsächlichen Schnittstellen stehen in
 [PC_INTEGRATION.md](PC_INTEGRATION.md), die Testergebnisse in [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02.md).
 Objekt-IDs des aktuellen Detektors gelten pro Bild; ein bildübergreifendes Tracking ist nicht implementiert.
 
@@ -53,7 +52,9 @@ Die `header`-Felder der Array-Nachricht und jeder Detection werden aus dem Einga
 `Detection2D.id` identifiziert das Objekt möglichst über aufeinanderfolgende Bilder hinweg.
 Ein 2D-Rahmen enthält noch keine kalibrierte Greifpose.
 
-Student 4 erzeugt `PickTargetArray`:
+Student 4 erzeugt `PickTargetArray`. Die Bildmitte wird aus `CameraInfo` gelesen, wenn sie
+zur aktuellen Bildgröße passt; andernfalls verwendet der Mock die Hälfte von Bildbreite und
+-höhe. Die lineare Umrechnung bleibt ein Testwert, keine Hardwarekalibrierung:
 
 - `header.stamp`: Aufnahmezeit des Quellbilds; nicht durch die Bearbeitungszeit ersetzen.
 - `header.frame_id`: Koordinatensystem aller Greifposen.
@@ -98,18 +99,15 @@ Die Antwort quittiert Start/Stopp/Reset; sie ist keine Bestätigung eines vollst
 Zustände: `IDLE`, `SEARCH_OBJECT`, `MOVE_TO_OBJECT`, `GRIP_OBJECT`, `MOVE_TO_TARGET`,
 `RELEASE_OBJECT`, `RETURN_HOME`, `FINISHED`, `STOPPED`, `ERROR`.
 
-Student 3 hat einen String-Prototypen geliefert. Der neue `control_mock_bridge` verbindet diesen
-für Integrationstests mit den typisierten Greifzielen und Actions; sein Namespace ist `/mock_v1/`.
-Er friert die gewählte Pose für den Zyklus ein und ignoriert nach STOP verspätete Action-Ergebnisse.
-Neue Ziele sind höchstens 2 Sekunden alt; mehr als 0,1 Sekunden in der Zukunft wird verworfen.
-Die Mindestkonfidenz beträgt im Beispiel 0,70. Netzwerkgeräte benötigen synchronisierte Uhren.
+Die Zustandsmaschine verwendet typisierte Greifziele; `RobotMotionNode` übersetzt die Bewegungs-
+Befehle in `MoveToPose`, und `control_mock_bridge` übersetzt Greiferbefehle in `SetGripper`.
+Beide Adapter ignorieren verspätete Ergebnisse nach STOP und veröffentlichen separate
+Stillstandsquittierungen. Neue Ziele sind höchstens 2 Sekunden alt; mehr als 0,1 Sekunden in der
+Zukunft wird verworfen. Die Mindestkonfidenz beträgt im Beispiel 0,70.
 
-Student 3 ersetzt anschließend im eigenen Node die String-Anbindung direkt durch:
-
-1. Subscriber auf `PickTargetArray`, einschließlich Alter, Frame, Konfidenz und Mock-Kennzeichnung.
-2. `ActionClient(MoveToPose, 'motion/move_to_pose')` für die drei Bewegungszustände.
-3. `ActionClient(SetGripper, 'gripper/set_state')` für Öffnen und Schließen.
-4. Goal-UUID-Zuordnung, Zeitlimit, Abbruchquittierung und bestätigten Stillstand vor RESET.
+STOP fordert den Abbruch von Bewegung und Greifer an. RESET aus `STOPPED` oder `ERROR` bleibt
+gesperrt, bis beide Adapter `motion_stopped` beziehungsweise `gripper_stopped` bestätigen;
+`robot_ready` ersetzt diese Quittierung nicht.
 
 Der Adapter ist ausschließlich für den Mock-Test. Ein Software-Stopp ersetzt keinen Not-Halt.
 
@@ -155,10 +153,10 @@ Der PC-Build und die Integrationstests sind in [TESTERGEBNISSE_V1.md](TESTERGEBN
 
 ## Ergänzung vom 27. Oktober 2026
 
-Der aktuelle `cube_detection`-Node veröffentlicht jetzt `camera/image_raw` und
-`vision/detections` mit dem echten/virtuellen Aufnahmezeitstempel sowie zusätzlich den
-bestehenden String für Student 3. Der neue PC-Launch verwendet `/pc_demo`, simuliert
-ausschließlich Bewegung/Greifer und erzeugt keine kalibrierten Greifposen.
+Der aktuelle `cube_detection`-Node veröffentlicht `camera/image_raw` und
+`vision/detections` mit dem echten/virtuellen Aufnahmezeitstempel. Der Kalibrier-Node erzeugt
+daraus `pick_targets`; der PC-Launch verwendet `/pc_demo`, simuliert Bewegung/Greifer und
+erzeugt keine validierten Hardwareposen.
 Siehe [PC_INTEGRATION.md](PC_INTEGRATION.md).
 Die festen Greifposen und typisierten Mock-Actions des bisherigen `/mock_v1`-Tests
 bleiben ein eigener Testaufbau und werden nicht mit den Kameraergebnissen vermischt.

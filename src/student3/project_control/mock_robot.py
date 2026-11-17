@@ -3,6 +3,7 @@ import time
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
+from project_interfaces.msg import PickTarget, PickTargetArray
 
 
 class MockRobotNode(Node):
@@ -14,9 +15,11 @@ class MockRobotNode(Node):
         self.declare_parameter('failure_command', 'none')
         self.declare_parameter('object_confidence', 0.99)
         self.ready_pub = self.create_publisher(Bool, 'robot_ready', 10)
-        self.detection_pub = self.create_publisher(String, 'detected_object', 10)
+        self.detection_pub = self.create_publisher(PickTargetArray, 'pick_targets', 10)
         self.motion_status_pub = self.create_publisher(String, 'motion_status', 10)
         self.gripper_status_pub = self.create_publisher(String, 'gripper_status', 10)
+        self.motion_stopped_pub = self.create_publisher(Bool, 'motion_stopped', 10)
+        self.gripper_stopped_pub = self.create_publisher(Bool, 'gripper_stopped', 10)
         self.create_subscription(String, 'system_state', self.state_callback, 10)
         self.create_subscription(String, 'motion_command', self.motion_callback, 10)
         self.create_subscription(String, 'gripper_command', self.gripper_callback, 10)
@@ -43,22 +46,44 @@ class MockRobotNode(Node):
                 or message.data != 'SEARCH_OBJECT' or self.detection_sent):
             return
         confidence = float(self.get_parameter('object_confidence').value)
-        detection = String()
-        detection.data = f'FOUND;class=demo_object;confidence={confidence}'
+        detection = PickTargetArray()
+        detection.header.stamp = self.get_clock().now().to_msg()
+        detection.header.frame_id = 'mock_base_link'
+        detection.is_mock = True
+        target = PickTarget()
+        target.detection_id = 'mock_object_1'
+        target.class_id = 'demo_object'
+        target.confidence = confidence
+        target.grasp_pose.header = detection.header
+        target.grasp_pose.pose.position.x = 0.4
+        target.grasp_pose.pose.position.z = 0.02
+        target.grasp_pose.pose.orientation.x = 1.0
+        detection.targets.append(target)
         self.detection_pub.publish(detection)
         self.detection_sent = True
 
     def motion_callback(self, message):
-        self.schedule_result(message.data, self.motion_status_pub)
+        self.schedule_result(
+            message.data,
+            self.motion_status_pub,
+            self.motion_stopped_pub,
+        )
 
     def gripper_callback(self, message):
-        self.schedule_result(message.data, self.gripper_status_pub)
+        self.schedule_result(
+            message.data,
+            self.gripper_status_pub,
+            self.gripper_stopped_pub,
+        )
 
-    def schedule_result(self, command, status_publisher):
+    def schedule_result(self, command, status_publisher, stopped_publisher):
         if command == 'STOP':
             self.pending_command = None
             self.pending_status_pub = None
             self.command_due_at = None
+            stopped = Bool()
+            stopped.data = True
+            stopped_publisher.publish(stopped)
             return
         self.pending_command = command
         self.pending_status_pub = status_publisher
@@ -85,4 +110,5 @@ def main(args=None):
         pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()

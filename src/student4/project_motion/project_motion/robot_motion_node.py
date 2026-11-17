@@ -1,378 +1,212 @@
-#!/usr/bin/env python3
-
-"""
-Verarbeitet erkannte Objekte aus vision/detections.
-
-Ablauf:
-
-1. Mittelpunkt der Bounding Box bestimmen
-2. Pixelkoordinaten in Roboterkoordinaten umrechnen
-3. Sicherheitsprüfung durchführen
-4. MoveToPose Action senden
-
-Der Code arbeitet mit den bereits vorhandenen Interfaces
-im Projekt.
-"""
+"""Mock action adapter driven by the central state machine."""
+import copy
+import math
 
 import rclpy
-
-from rclpy.node import Node
-
+from action_msgs.msg import GoalStatus
 from rclpy.action import ActionClient
-
-from geometry_msgs.msg import PoseStamped
-
-from vision_msgs.msg import Detection2DArray
+from rclpy.node import Node
+from std_msgs.msg import Bool, String
 
 from project_interfaces.action import MoveToPose
+from project_interfaces.msg import PickTargetArray
 
 
 class RobotMotionNode(Node):
-
     def __init__(self):
+        super().__init__('robot_motion_node')
+        self.state = ''
+        self.selected_target = None
+        self.sequence = 0
+        self.goal_handle = None
+        self.goal_pending = False
+        self.stop_requested = False
 
-        super().__init__("robot_motion_node")
+        self.declare_parameter('target_x', 0.30)
+        self.declare_parameter('target_y', 0.20)
+        self.declare_parameter('target_z', 0.02)
+        self.declare_parameter('home_x', 0.30)
+        self.declare_parameter('home_y', 0.0)
+        self.declare_parameter('home_z', 0.40)
+        self.declare_parameter('minimum_confidence', 0.70)
 
-        #
-        # ==========================
-        # Kalibrierparameter
-        # ==========================
-        #
-        # Diese Werte kommen später aus
-        # deiner echten Kamerakalibrierung.
-        #
+        self.motion = ActionClient(self, MoveToPose, 'motion/move_to_pose')
+        self.status_pub = self.create_publisher(String, 'motion_status', 10)
+        self.stopped_pub = self.create_publisher(Bool, 'motion_stopped', 10)
+        self.create_subscription(String, 'system_state', self.on_state, 10)
+        self.create_subscription(PickTargetArray, 'pick_targets', self.on_targets, 10)
+        self.create_subscription(String, 'motion_command', self.on_command, 10)
 
-        self.declare_parameter("camera_origin_x", 0.400)
-        self.declare_parameter("camera_origin_y", 0.000)
+    def on_state(self, message):
+        if message.data == 'SEARCH_OBJECT' and self.state != 'SEARCH_OBJECT':
+            self.selected_target = None
+        self.state = message.data
 
-        #
-        # Meter pro Pixel
-        #
-        self.declare_parameter("pixel_scale_x", 0.0005)
-        self.declare_parameter("pixel_scale_y", 0.0005)
-
-        #
-        # Bildmitte
-        #
-        self.declare_parameter("image_center_x", 640.0)
-        self.declare_parameter("image_center_y", 360.0)
-
-        #
-        # Greifhöhe
-        #
-        self.declare_parameter("pick_height", 0.02)
-
-        #
-        # Arbeitsraumgrenzen
-        #
-        self.declare_parameter("x_min", 0.20)
-        self.declare_parameter("x_max", 0.60)
-
-        self.declare_parameter("y_min", -0.30)
-        self.declare_parameter("y_max", 0.30)
-
-        self.declare_parameter("z_min", 0.00)
-        self.declare_parameter("z_max", 0.25)
-
-        #
-        # Subscriber auf den Detector
-        #
-        self.subscription = self.create_subscription(
-            Detection2DArray,
-            "vision/detections",
-            self.detection_callback,
-            10
-        )
-
-        #
-        # Action Client für die Bewegung
-        #
-        self.move_client = ActionClient(
-            self,
-            MoveToPose,
-            "motion/move_to_pose"
-        )
-
-        self.get_logger().info(
-            "Robot Motion Node gestartet."
-        )
-
-    # ======================================================
-    # Hauptfunktion
-    # ======================================================
-
-    def detection_callback(self, msg):
-
-        #
-        # Keine Objekte erkannt
-        #
-        if len(msg.detections) == 0:
+    def on_targets(self, message):
+        if self.state != 'SEARCH_OBJECT' or not message.is_mock:
+            return
+        if message.header.frame_id != 'mock_base_link':
             return
 
-        #
-        # Erstes Objekt verwenden
-        #
-        detection = msg.detections[0]
-
-        #
-        # Pixelkoordinaten bestimmen
-        #
-        pixel_x = detection.bbox.center.position.x
-        pixel_y = detection.bbox.center.position.y
-
-        #
-        # Transformation durchführen
-        #
-        robot_x, robot_y = self.pixel_to_robot(
-            pixel_x,
-            pixel_y
-        )
-
-        #
-        # Zielhöhe
-        #
-        robot_z = self.get_parameter(
-            "pick_height"
-        ).value
-
-        #
-        # Sicherheitsprüfung
-        #
-        if not self.is_safe_position(
-                robot_x,
-                robot_y,
-                robot_z):
-            self.get_logger().warning(
-                "Zielposition liegt außerhalb "
-                "des erlaubten Arbeitsbereichs."
-            )
+        now = self.get_clock().now().nanoseconds
+        stamp = message.header.stamp.sec * 10**9 + message.header.stamp.nanosec
+        if not -0.1 <= (now - stamp) / 10**9 <= 2.0:
             return
 
-        #
-        # Pose erzeugen
-        #
-        target_pose = self.create_target_pose(
-            robot_x,
-            robot_y,
-            robot_z
-        )
-
-        #
-        # Bewegung starten
-        #
-        self.send_move_goal(
-            target_pose,
-            detection.id
-        )
-
-    # ======================================================
-    # Pixel → Roboter
-    # ======================================================
-
-    def pixel_to_robot(
-            self,
-            pixel_x,
-            pixel_y):
-
-        """
-        Wandelt Bildkoordinaten in
-        Roboterkoordinaten um.
-
-        ACHTUNG:
-
-        Aktuell einfache lineare
-        Transformation.
-
-        Später durch Homographie
-        ersetzen.
-        """
-
-        center_x = self.get_parameter(
-            "image_center_x"
-        ).value
-
-        center_y = self.get_parameter(
-            "image_center_y"
-        ).value
-
-        scale_x = self.get_parameter(
-            "pixel_scale_x"
-        ).value
-
-        scale_y = self.get_parameter(
-            "pixel_scale_y"
-        ).value
-
-        origin_x = self.get_parameter(
-            "camera_origin_x"
-        ).value
-
-        origin_y = self.get_parameter(
-            "camera_origin_y"
-        ).value
-
-        #
-        # Pixeloffset zur Bildmitte
-        #
-        delta_x = pixel_x - center_x
-        delta_y = pixel_y - center_y
-
-        #
-        # Pixel → Meter
-        #
-        robot_x = origin_x + delta_x * scale_x
-        robot_y = origin_y + delta_y * scale_y
-
-        return robot_x, robot_y
-
-    # ======================================================
-    # Sicherheitsprüfung
-    # ======================================================
-
-    def is_safe_position(
-            self,
-            x,
-            y,
-            z):
-
-        x_min = self.get_parameter(
-            "x_min"
-        ).value
-
-        x_max = self.get_parameter(
-            "x_max"
-        ).value
-
-        y_min = self.get_parameter(
-            "y_min"
-        ).value
-
-        y_max = self.get_parameter(
-            "y_max"
-        ).value
-
-        z_min = self.get_parameter(
-            "z_min"
-        ).value
-
-        z_max = self.get_parameter(
-            "z_max"
-        ).value
-
-        #
-        # Arbeitsraum prüfen
-        #
-        if x < x_min or x > x_max:
-            return False
-
-        if y < y_min or y > y_max:
-            return False
-
-        if z < z_min or z > z_max:
-            return False
-
-        return True
-
-    # ======================================================
-    # Pose erstellen
-    # ======================================================
-
-    def create_target_pose(
-            self,
-            x,
-            y,
-            z):
-
-        pose = PoseStamped()
-
-        #
-        # Muss zur Mock-Schnittstelle passen
-        #
-        pose.header.frame_id = "mock_base_link"
-
-        pose.header.stamp = (
-            self.get_clock().now().to_msg()
-        )
-
-        #
-        # Position
-        #
-        pose.pose.position.x = x
-        pose.pose.position.y = y
-        pose.pose.position.z = z
-
-        #
-        # Greifer senkrecht nach unten
-        #
-        pose.pose.orientation.x = 1.0
-        pose.pose.orientation.y = 0.0
-        pose.pose.orientation.z = 0.0
-        pose.pose.orientation.w = 0.0
-
-        return pose
-
-    # ======================================================
-    # Action senden
-    # ======================================================
-
-    def send_move_goal(
-            self,
-            pose,
-            detection_id):
-
-        #
-        # Warten bis Server verfügbar
-        #
-        if not self.move_client.wait_for_server(
-                timeout_sec=2.0):
-
-            self.get_logger().error(
-                "MoveToPose Server nicht verfügbar."
+        minimum_confidence = float(self.get_parameter('minimum_confidence').value)
+        valid = [
+            target for target in message.targets
+            if (
+                target.detection_id
+                and target.class_id
+                and math.isfinite(target.confidence)
+                and minimum_confidence <= target.confidence <= 1.0
+                and target.grasp_pose.header.frame_id == 'mock_base_link'
+                and target.grasp_pose.header.stamp == message.header.stamp
+            )
+        ]
+        if valid:
+            self.selected_target = copy.deepcopy(
+                max(valid, key=lambda target: target.confidence)
             )
 
+    def on_command(self, message):
+        if message.data == 'STOP':
+            self.stop()
+            return
+        if message.data not in ('MOVE_TO_OBJECT', 'MOVE_TO_TARGET', 'RETURN_HOME'):
+            self.publish_status('FAILED: unknown motion command')
+            return
+        if self.selected_target is None:
+            self.publish_status('FAILED: no fresh mock target selected')
+            return
+        if self.goal_pending or self.goal_handle is not None:
+            self.publish_status('FAILED: motion action already active')
+            return
+        if not self.motion.server_is_ready():
+            self.publish_status('FAILED: motion action server unavailable')
             return
 
         goal = MoveToPose.Goal()
-
-        goal.target = pose
-
-        goal.detection_id = detection_id
-
-        #
-        # Geschwindigkeit 20 %
-        #
-        goal.velocity_scaling = 0.2
-
-        #
-        # Muss beim Mock TRUE sein
-        #
         goal.mock_mode = True
+        goal.velocity_scaling = 0.2
+        goal.detection_id = self.selected_target.detection_id
+        goal.target = copy.deepcopy(self.selected_target.grasp_pose)
 
-        self.get_logger().info(
-            f"Fahre zu Objekt {detection_id}"
+        if message.data == 'MOVE_TO_TARGET':
+            goal.target.pose.position.x = float(self.get_parameter('target_x').value)
+            goal.target.pose.position.y = float(self.get_parameter('target_y').value)
+            goal.target.pose.position.z = float(self.get_parameter('target_z').value)
+        elif message.data == 'RETURN_HOME':
+            goal.target.pose.position.x = float(self.get_parameter('home_x').value)
+            goal.target.pose.position.y = float(self.get_parameter('home_y').value)
+            goal.target.pose.position.z = float(self.get_parameter('home_z').value)
+
+        goal.target.header.stamp = self.get_clock().now().to_msg()
+        self.send_goal(goal)
+
+    def send_goal(self, goal):
+        self.sequence += 1
+        sequence = self.sequence
+        self.goal_pending = True
+        future = self.motion.send_goal_async(goal)
+        future.add_done_callback(
+            lambda completed: self.on_accepted(completed, sequence)
         )
 
-        self.move_client.send_goal_async(goal)
+    def stop(self):
+        self.sequence += 1
+        self.stop_requested = True
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+            return
+        if self.goal_pending:
+            return
+
+        self.stop_requested = False
+        self.publish_stopped(True)
+
+    def on_accepted(self, future, sequence):
+        self.goal_pending = False
+        try:
+            handle = future.result()
+        except Exception as error:
+            if self.stop_requested:
+                self.get_logger().error(f'Bewegungsstopp nicht quittiert: {error}')
+                return
+            if sequence == self.sequence:
+                self.publish_status(f'FAILED: {error}')
+            return
+
+        if not handle.accepted:
+            if self.stop_requested:
+                self.stop_requested = False
+                self.publish_stopped(True)
+            elif sequence == self.sequence:
+                self.publish_status('FAILED: action goal rejected')
+            return
+
+        self.goal_handle = handle
+        result = handle.get_result_async()
+        result.add_done_callback(
+            lambda completed: self.on_result(completed, sequence)
+        )
+        if sequence != self.sequence:
+            handle.cancel_goal_async()
+
+    def on_result(self, future, sequence):
+        self.goal_handle = None
+        try:
+            response = future.result()
+        except Exception as error:
+            if self.stop_requested:
+                self.get_logger().error(f'Bewegungsstillstand nicht bestätigt: {error}')
+            elif sequence == self.sequence:
+                self.publish_status(f'FAILED: {error}')
+            return
+
+        if self.stop_requested:
+            self.stop_requested = False
+            self.publish_stopped(
+                response.status in (
+                    GoalStatus.STATUS_CANCELED,
+                    GoalStatus.STATUS_SUCCEEDED,
+                    GoalStatus.STATUS_ABORTED,
+                )
+            )
+            return
+
+        if sequence != self.sequence:
+            return
+
+        success = (
+            response.status == GoalStatus.STATUS_SUCCEEDED
+            and response.result.success
+            and response.result.error_code == 0
+        )
+        self.publish_status(
+            'SUCCEEDED' if success else f'FAILED: {response.result.message}'
+        )
+
+    def publish_status(self, text):
+        message = String()
+        message.data = text
+        self.status_pub.publish(message)
+
+    def publish_stopped(self, stopped):
+        message = Bool()
+        message.data = stopped
+        self.stopped_pub.publish(message)
 
 
 def main(args=None):
-
     rclpy.init(args=args)
-
     node = RobotMotionNode()
-
     try:
         rclpy.spin(node)
-
     except KeyboardInterrupt:
         pass
-
     finally:
         node.destroy_node()
-
         if rclpy.ok():
             rclpy.shutdown()
-
-
-if __name__ == "__main__":
-    main()

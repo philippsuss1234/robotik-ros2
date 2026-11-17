@@ -21,13 +21,11 @@ X-Richtung: nach rechts
 Y-Richtung: nach unten
 Frame-ID: camera_optical_frame
 
-## Separates Topic für die State Machine
-Topic: /detected_object
-Nachrichtentyp: std_msgs/msg/String
-
-Beispiele:
-- FOUND;class=Cube;confidence=0.85
-- NOT_FOUND
+## Weitergabe an die State Machine
+Die Erkennung veröffentlicht keine Steuerungs-Strings. Student 4 wandelt die Pixelboxen in
+`project_interfaces/msg/PickTargetArray` um und veröffentlicht sie auf `pick_targets`.
+Die Zustandsmaschine prüft Konfidenz, ID und Klasse und startet erst nach START mit einem
+gültigen Target den Bewegungsablauf.
 
 ## Test
 Die Pixelkoordinaten wurden am 28.10.2026 erfolgreich getestet.
@@ -47,8 +45,8 @@ Die Bildkoordinaten sind keine Roboterkoordinaten.
 
 Die obigen absoluten Namen gelten beim Einzelstart ohne Namespace.
 Der gemeinsame Start über team_pc.launch.py verwendet den Namespace /pc_demo:
-Pixelkoordinaten kommen dann auf /pc_demo/vision/detections an, der Steuerungs-String
-auf /pc_demo/detected_object. Student 4 muss den gleichen Namespace bzw. passende Remappings verwenden.
+Pixelkoordinaten kommen dann auf /pc_demo/vision/detections und PickTargets auf
+/pc_demo/pick_targets an.
 
 Der gemeinsame Livekamera-Test auf dem Pi vom 2. November ist unter
 [PI_TEST_2026-11-02.md](../../docs/PI_TEST_2026-11-02.md) dokumentiert.

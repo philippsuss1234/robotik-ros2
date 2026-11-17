@@ -9,15 +9,16 @@ Das Dashboard zeigt Zustände und Fehler an und bietet START, STOP und RESET.
 
 Der gemeinsame Launch `team_pc.launch.py` läuft auf PC und Pi im Namespace `/pc_demo`.
 Kamera und Inference verwenden denselben Node; nur dieser öffnet das Kameragerät.
-Student 2s Erkennung veröffentlicht sowohl 2D-Boxen für die weitere Verarbeitung als auch
-den bestehenden FOUND/NOT_FOUND-String für Student 3s Steuerung.
-Die eigene erfundene Erkennung des Bewegungs-Mocks ist in diesem Launch abgeschaltet.
+Die 2D-Boxen werden vom Kalibrier-Node in typisierte `PickTargetArray`-Nachrichten
+umgewandelt und von der Zustandsmaschine verwendet. Eine parallele FOUND/NOT_FOUND-
+String-Schnittstelle wird dafür nicht verwendet.
 
 | Verbindung | Topic / Dienst | Typ / Bedeutung |
 |---|---|---|
 | Kamera → Beobachter | `/pc_demo/camera/image_raw` | `sensor_msgs/msg/Image`, bgr8 |
 | Erkennung → Student 4 | `/pc_demo/vision/detections` | `vision_msgs/msg/Detection2DArray`, Pixelboxen, Klasse und Score |
-| Erkennung → Zustandsmaschine | `/pc_demo/detected_object` | `std_msgs/msg/String`, FOUND oder NOT_FOUND |
+| Erkennung → Kalibrierung | `/pc_demo/vision/detections` | `vision_msgs/msg/Detection2DArray`, Pixelboxen |
+| Kalibrierung → Zustandsmaschine | `/pc_demo/pick_targets` | `project_interfaces/msg/PickTargetArray`, Mock-Pose und Metadaten |
 | Zustandsmaschine → Dashboard | `/pc_demo/system_state`, `/pc_demo/error_status`, `/pc_demo/process_message` | `std_msgs/msg/String` |
 | Bedienung → Zustandsmaschine | `/pc_demo/start_cycle`, `/pc_demo/stop_cycle`, `/pc_demo/reset_cycle` | `std_srvs/srv/Trigger` |
 
@@ -35,10 +36,9 @@ Der simulierte Ready-Heartbeat bestätigt nur das laufende Simulationsprogramm.
 ## Eigener typisierter Mock-Aufbau
 
 `team_mock.launch.py` ist ein separater Test unter `/mock_v1` mit synthetischen Bildern,
-festen Testposen und Mock-Action-Servern. Der Adapter verbindet die vorhandene String-Steuerung
-mit `PickTargetArray`, `MoveToPose` und `SetGripper`.
-Dieser Aufbau prüft den vorbereiteten Schnittstellenvertrag; die Livekamera-Demo verwendet
-diese typisierten Bewegungs-Actions bisher nicht.
+Mock-Kalibrierung und Mock-Action-Servern. Die Zustandsmaschine nutzt `PickTargetArray`;
+`RobotMotionNode` und der Greiferadapter verbinden ihre Befehle mit `MoveToPose` und
+`SetGripper`. Die Livekamera-Demo nutzt weiterhin simulierte Bewegungs- und Greiferstatus.
 
 Vertrag, Einheiten und Mock-Testbefehle: [SCHNITTSTELLEN_V1.md](SCHNITTSTELLEN_V1.md).
 Die festen Testposen sind keine Kamera-zu-Roboter-Kalibrierung.

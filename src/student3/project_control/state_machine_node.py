@@ -35,6 +35,9 @@ class StateMachineNode(Node):
         self.robot_ready_last_seen = None
 
         self.latest_target = None
+        self.motion_stopped = True
+        self.gripper_stopped = True
+        self.stop_acknowledged = True
 
         self.declare_parameter('object_timeout_sec', 10.0)
         self.declare_parameter('action_timeout_sec', 20.0)
@@ -57,6 +60,12 @@ class StateMachineNode(Node):
         self.message_pub = self.create_publisher(
             String,
             'process_message',
+            STATUS_QOS
+        )
+
+        self.stop_confirmed_pub = self.create_publisher(
+            Bool,
+            'stop_confirmed',
             STATUS_QOS
         )
 
@@ -98,6 +107,20 @@ class StateMachineNode(Node):
 
         self.create_subscription(
             Bool,
+            'motion_stopped',
+            self.motion_stopped_callback,
+            10
+        )
+
+        self.create_subscription(
+            Bool,
+            'gripper_stopped',
+            self.gripper_stopped_callback,
+            10
+        )
+
+        self.create_subscription(
+            Bool,
             self.get_parameter('robot_ready_topic').value,
             self.robot_ready_callback,
             10
@@ -129,6 +152,7 @@ class StateMachineNode(Node):
         self.publish_all(
             'System bereit. Warte auf START.'
         )
+        self.publish_stop_confirmation(True)
 
     @property
     def state(self):
@@ -273,15 +297,7 @@ class StateMachineNode(Node):
 
             return response
 
-        self.publish_command(
-            self.motion_command_pub,
-            'STOP'
-        )
-
-        self.publish_command(
-            self.gripper_command_pub,
-            'STOP'
-        )
+        self.request_stop()
 
         if self.state in self.logic.ACTIVE_STATES:
             self.logic.apply(Event.STOP)
@@ -319,6 +335,17 @@ class StateMachineNode(Node):
                 'STOPPED oder ERROR erlaubt.'
             )
 
+            return response
+
+        if (
+            self.state in (State.STOPPED, State.ERROR)
+            and not self.stop_acknowledged
+        ):
+            response.success = False
+            response.message = (
+                'Reset abgelehnt: Stillstand von Bewegung '
+                'und Greifer ist noch nicht bestätigt.'
+            )
             return response
 
         if not self.is_robot_ready():
@@ -471,6 +498,24 @@ class StateMachineNode(Node):
                 'START ist möglich.'
             )
 
+    def motion_stopped_callback(self, msg: Bool):
+        self.motion_stopped = msg.data
+        self.update_stop_acknowledgement()
+
+    def gripper_stopped_callback(self, msg: Bool):
+        self.gripper_stopped = msg.data
+        self.update_stop_acknowledgement()
+
+    def update_stop_acknowledgement(self):
+        confirmed = self.motion_stopped and self.gripper_stopped
+        if confirmed == self.stop_acknowledged:
+            return
+
+        self.stop_acknowledged = confirmed
+        self.publish_stop_confirmation(confirmed)
+        if confirmed and self.state in (State.STOPPED, State.ERROR):
+            self.publish_all('Stillstand bestätigt. RESET ist möglich.')
+
     def watchdog(self):
 
         if self.robot_ready and not self.is_robot_ready():
@@ -538,6 +583,22 @@ class StateMachineNode(Node):
 
         self.state_entered_at = time.monotonic()
 
+        self.request_stop()
+
+        self.publish_all(
+            self.error_text
+        )
+
+        self.get_logger().error(
+            self.error_text
+        )
+
+    def request_stop(self):
+        self.motion_stopped = False
+        self.gripper_stopped = False
+        self.stop_acknowledged = False
+        self.publish_stop_confirmation(False)
+
         self.publish_command(
             self.motion_command_pub,
             'STOP'
@@ -548,14 +609,6 @@ class StateMachineNode(Node):
             'STOP'
         )
 
-        self.publish_all(
-            self.error_text
-        )
-
-        self.get_logger().error(
-            self.error_text
-        )
-
     @staticmethod
     def publish_command(
             publisher,
@@ -564,6 +617,11 @@ class StateMachineNode(Node):
         msg = String()
         msg.data = text
         publisher.publish(msg)
+
+    def publish_stop_confirmation(self, confirmed: bool):
+        message = Bool()
+        message.data = confirmed
+        self.stop_confirmed_pub.publish(message)
 
     def publish_all(
             self,

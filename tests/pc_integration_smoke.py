@@ -24,6 +24,7 @@ from std_srvs.srv import Trigger
 from ultralytics.engine.results import Results
 from vision_msgs.msg import Detection2DArray
 from cube_detection.detector_node import CubeDetectorNode
+from project_interfaces.msg import PickTargetArray
 
 
 def terminate(process):
@@ -124,14 +125,18 @@ def run(dashboard):
             executor = SingleThreadedExecutor()
             executor.add_node(detector)
             executor.add_node(probe)
-            images, arrays, detections, states, errors, readiness = [], [], [], [], [], []
+            images, arrays, targets, states, errors, readiness, stop_confirmations = (
+                [], [], [], [], [], [], []
+            )
             status_qos = QoSProfile(depth=100, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             probe.create_subscription(Image, "camera/image_raw", images.append, qos_profile_sensor_data)
             probe.create_subscription(Detection2DArray, "vision/detections", arrays.append, 10)
-            probe.create_subscription(String, "detected_object", lambda m: detections.append(m.data), 10)
+            probe.create_subscription(PickTargetArray, "pick_targets", targets.append, 10)
             probe.create_subscription(String, "system_state", lambda m: states.append(m.data), status_qos)
             probe.create_subscription(String, "error_status", lambda m: errors.append(m.data), status_qos)
             probe.create_subscription(Bool, "robot_ready", lambda m: readiness.append(m.data), 10)
+            probe.create_subscription(
+                Bool, "stop_confirmed", lambda m: stop_confirmations.append(m.data), status_qos)
             clients = {name: probe.create_client(Trigger, name) for name in (
                 "start_cycle", "stop_cycle", "reset_cycle")}
 
@@ -157,7 +162,7 @@ def run(dashboard):
                 response = future.result()
                 assert response.success, response.message
 
-            wait(lambda: images and arrays and detections and states and readiness, timeout=45)
+            wait(lambda: images and arrays and targets and states and readiness, timeout=45)
             assert images[-1].width == 320 and images[-1].height == 240
             assert images[-1].encoding == "bgr8"
             source_stamps = {(m.header.stamp.sec, m.header.stamp.nanosec) for m in images}
@@ -177,29 +182,32 @@ def run(dashboard):
                 return [Results(orig_img=source, path="controlled-test-image",
                                 names={0: "Cube"}, boxes=boxes)]
             detector.model.predict = fixture_predict
-            count = len(detections)
-            wait(lambda: len(detections) > count and detections[-1] == "NOT_FOUND")
+            count = len(arrays)
+            wait(lambda: len(arrays) > count and not arrays[-1].detections)
             assert states[-1] == "IDLE"
             call("start_cycle")
             wait(lambda: states[-1] == "SEARCH_OBJECT")
             spin_for(0.7)
             assert states[-1] == "SEARCH_OBJECT", states
-            print("PASS: motion mock does not invent a detection while camera reports NOT_FOUND", flush=True)
+            print("PASS: motion mock does not invent a target for an empty detection array", flush=True)
             mode[0] = "low"
             wait(lambda: states[-1] == "ERROR")
             wait(lambda: bool(errors) and errors[-1].startswith("E002"))
+            wait(lambda: False in stop_confirmations and stop_confirmations[-1])
             assert not arrays[-1].detections
             print("PASS: below-threshold detection is filtered; search times out with E002", flush=True)
 
             mode[0] = "cube"
-            wait(lambda: detections[-1].startswith("FOUND;class=Cube;"))
+            wait(lambda: arrays[-1].detections and targets[-1].targets)
             match = arrays[-1].detections[0]
             assert match.bbox.center.position.x == 30
             assert match.bbox.center.position.y == 40
             assert match.bbox.size_x == 40 and match.bbox.size_y == 40
             assert match.header == arrays[-1].header
             assert abs(match.results[0].hypothesis.score - 0.99) < 1e-6
-            print("PASS: controlled YOLO result becomes typed pixel box and legacy FSM message", flush=True)
+            assert targets[-1].targets[0].class_id == "Cube"
+            assert targets[-1].targets[0].confidence >= 0.70
+            print("PASS: controlled YOLO result becomes typed pixel box and PickTarget", flush=True)
 
             for number in (1, 2):
                 call("reset_cycle")
@@ -219,6 +227,7 @@ def run(dashboard):
             wait(lambda: states[-1] == "MOVE_TO_OBJECT")
             call("stop_cycle")
             wait(lambda: states[-1] == "STOPPED")
+            wait(lambda: False in stop_confirmations and stop_confirmations[-1])
             spin_for(1.0)
             assert states[-1] == "STOPPED", states
             call("reset_cycle")

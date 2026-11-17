@@ -8,4 +8,8 @@ setup(name='project_motion', version='0.1.0', packages=find_packages(),
       maintainer='Robotikprojekt Team',
       maintainer_email='246079605+philippsuss1234@users.noreply.github.com',
       description='Team integration scaffold; mock data only.', license='TODO',
-      entry_points={'console_scripts': ['calibration_mock = project_motion.calibration_mock:main', 'actuators_mock = project_motion.actuators_mock:main']})
+      entry_points={'console_scripts': [
+          'calibration_node = project_motion.calibration_node:main',
+          'robot_motion = project_motion.robot_motion_node:main',
+          'actuators_mock = project_motion.actuators_mock:main',
+      ]})

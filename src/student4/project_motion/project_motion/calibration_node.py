@@ -8,14 +8,16 @@ AUFGABEN:
 3. Transformiert Pixelkoordinaten in Roboterkoordinaten
 4. Führt Sicherheitsprüfungen durch
 5. Erstellt PickTargets für die weitere Verarbeitung
-
-Dieser Node ersetzt calibration_mock.py.
 """
+
+import math
 
 import rclpy
 
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 
+from sensor_msgs.msg import CameraInfo, Image
 from vision_msgs.msg import Detection2DArray
 
 from project_interfaces.msg import (
@@ -34,9 +36,9 @@ class CalibrationNode(Node):
         # Kalibrierparameter
         # --------------------------------------------------
 
-        # Mittelpunkt des Kamerabildes
-        self.declare_parameter("image_center_x", 640.0)
-        self.declare_parameter("image_center_y", 360.0)
+        self.image_size = None
+        self.camera_info = None
+        self.image_center = None
 
         # Kameraposition im Robotersystem
         self.declare_parameter("camera_origin_x", 0.40)
@@ -71,6 +73,20 @@ class CalibrationNode(Node):
             10
         )
 
+        self.create_subscription(
+            Image,
+            "camera/image_raw",
+            self.on_image,
+            qos_profile_sensor_data
+        )
+
+        self.create_subscription(
+            CameraInfo,
+            "camera/camera_info",
+            self.on_camera_info,
+            10
+        )
+
         self.get_logger().info(
             "Calibration Node gestartet."
         )
@@ -79,13 +95,48 @@ class CalibrationNode(Node):
     # Pixel -> Roboterkoordinaten
     # ======================================================
 
+    def on_image(self, image: Image):
+        if image.width <= 0 or image.height <= 0:
+            return
+        self.image_size = (image.width, image.height)
+        self.update_image_center()
+
+    def on_camera_info(self, info: CameraInfo):
+        valid = (
+            info.width > 0
+            and info.height > 0
+            and len(info.k) == 9
+            and all(math.isfinite(info.k[index]) for index in (0, 2, 4, 5))
+            and info.k[0] > 0
+            and info.k[4] > 0
+            and 0 <= info.k[2] <= info.width
+            and 0 <= info.k[5] <= info.height
+        )
+        if not valid:
+            self.camera_info = None
+            self.update_image_center()
+            self.get_logger().warning("Ungültige CameraInfo; verwende Bildmitte.")
+            return
+
+        self.camera_info = (info.width, info.height, info.k[2], info.k[5])
+        self.update_image_center()
+
+    def update_image_center(self):
+        if self.image_size is not None:
+            width, height = self.image_size
+            if self.camera_info is not None:
+                info_width, info_height, center_x, center_y = self.camera_info
+                if (info_width, info_height) == self.image_size:
+                    self.image_center = (center_x, center_y)
+                    return
+            self.image_center = (width / 2.0, height / 2.0)
+        elif self.camera_info is not None:
+            _, _, center_x, center_y = self.camera_info
+            self.image_center = (center_x, center_y)
+
     def pixel_to_robot(self, pixel_x, pixel_y):
 
-        image_center_x = self.get_parameter(
-            "image_center_x").value
-
-        image_center_y = self.get_parameter(
-            "image_center_y").value
+        image_center_x, image_center_y = self.image_center
 
         camera_origin_x = self.get_parameter(
             "camera_origin_x").value
@@ -153,6 +204,11 @@ class CalibrationNode(Node):
     # ======================================================
 
     def on_detections(self, detections):
+        if self.image_center is None:
+            self.get_logger().warning(
+                "Keine Bildgröße oder CameraInfo für die Koordinatenumrechnung verfügbar."
+            )
+            return
 
         message = PickTargetArray()
 
