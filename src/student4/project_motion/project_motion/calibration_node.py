@@ -35,8 +35,8 @@ class CalibrationNode(Node):
         # --------------------------------------------------
 
         # Mittelpunkt des Kamerabildes
-        self.declare_parameter("image_center_x", 640.0)
-        self.declare_parameter("image_center_y", 360.0)
+        self.declare_parameter("image_center_x", 320.0)
+        self.declare_parameter("image_center_y", 240.0)
 
         # Kameraposition im Robotersystem
         self.declare_parameter("camera_origin_x", 0.40)
