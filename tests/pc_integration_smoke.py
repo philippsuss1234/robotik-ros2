@@ -25,6 +25,7 @@ from ultralytics.engine.results import Results
 from vision_msgs.msg import Detection2DArray
 from cube_detection.detector_node import CubeDetectorNode
 from project_interfaces.msg import PickTargetArray
+from project_control.dashboard_node import DashboardNode
 
 
 def terminate(process):
@@ -109,14 +110,22 @@ def run(dashboard):
     with tempfile.TemporaryDirectory(prefix="robotik pc ") as folder, tempfile.TemporaryFile(mode="w+") as log:
         image_path = Path(folder) / "blank frame.png"
         blank = np.full((240, 320, 3), 255, dtype=np.uint8)
+        marker_hues = {"green": 60, "pink": 165, "red": 0, "lila": 130}
+        marker_positions = {"green": (60, 50), "pink": (260, 50),
+                            "red": (60, 190), "lila": (260, 190)}
+        for name, hue in marker_hues.items():
+            hsv = np.uint8([[[hue, 255, 255]]])
+            color = tuple(int(value) for value in cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0])
+            cv2.circle(blank, marker_positions[name], 10, color, thickness=-1)
         assert cv2.imwrite(str(image_path), blank)
         verify_image_launch(image_path)
         process = subprocess.Popen(
             ["ros2", "launch", "project_bringup", "team_pc.launch.py",
              "detector:=false", f"dashboard:={str(dashboard).lower()}",
-             "object_timeout_sec:=2.0"],
+             "object_timeout_sec:=2.0", "workspace_x_min:=-1.0", "workspace_x_max:=1.0",
+             "workspace_y_min:=0.0", "workspace_y_max:=1.0"],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        detector = probe = executor = None
+        detector = probe = executor = startup_dashboard = None
         try:
             rclpy.init(args=["--ros-args", "-r", "__ns:=/pc_demo",
                              "-p", f"image_path:={image_path}"])
@@ -125,6 +134,9 @@ def run(dashboard):
             executor = SingleThreadedExecutor()
             executor.add_node(detector)
             executor.add_node(probe)
+            if not dashboard:
+                startup_dashboard = DashboardNode()
+                executor.add_node(startup_dashboard)
             images, arrays, targets, states, errors, readiness, stop_confirmations = (
                 [], [], [], [], [], [], []
             )
@@ -162,13 +174,20 @@ def run(dashboard):
                 response = future.result()
                 assert response.success, response.message
 
-            wait(lambda: images and arrays and targets and states and readiness, timeout=45)
+            wait(lambda: images and arrays and states and readiness, timeout=45)
+            if not dashboard:
+                spin_for(0.3)
+                assert not targets, "Calibration ran before a dashboard/startup request"
+                startup_dashboard.begin_startup_calibration()
+                wait(lambda: startup_dashboard.process_text.startswith(
+                    "Kamerakalibrierung gestartet:"
+                ))
             assert images[-1].width == 320 and images[-1].height == 240
             assert images[-1].encoding == "bgr8"
             source_stamps = {(m.header.stamp.sec, m.header.stamp.nanosec) for m in images}
             assert any((m.header.stamp.sec, m.header.stamp.nanosec) in source_stamps for m in arrays)
             assert arrays[-1].header.frame_id == "camera_optical_frame"
-            print("PASS: team YOLO model loads and publishes real inference from a blank image; "
+            print("PASS: team YOLO model loads and publishes real inference from a calibration-only image; "
                   f"last detection count={len(arrays[-1].detections)} (no accuracy claim)", flush=True)
 
             # Controlled results exercise conversion and the actual ROS connection to the FSM.
@@ -176,9 +195,9 @@ def run(dashboard):
             def fixture_predict(source, **kwargs):
                 boxes = torch.empty((0, 6))
                 if mode[0] == "cube":
-                    boxes = torch.tensor([[10, 20, 50, 60, 0.99, 0]])
+                    boxes = torch.tensor([[140, 100, 180, 140, 0.99, 0]])
                 elif mode[0] == "low":
-                    boxes = torch.tensor([[10, 20, 50, 60, 0.20, 0]])
+                    boxes = torch.tensor([[140, 100, 180, 140, 0.20, 0]])
                 return [Results(orig_img=source, path="controlled-test-image",
                                 names={0: "Cube"}, boxes=boxes)]
             detector.model.predict = fixture_predict
@@ -200,13 +219,15 @@ def run(dashboard):
             mode[0] = "cube"
             wait(lambda: arrays[-1].detections and targets[-1].targets)
             match = arrays[-1].detections[0]
-            assert match.bbox.center.position.x == 30
-            assert match.bbox.center.position.y == 40
+            assert match.bbox.center.position.x == 160
+            assert match.bbox.center.position.y == 120
             assert match.bbox.size_x == 40 and match.bbox.size_y == 40
             assert match.header == arrays[-1].header
             assert abs(match.results[0].hypothesis.score - 0.99) < 1e-6
             assert targets[-1].targets[0].class_id == "Cube"
             assert targets[-1].targets[0].confidence >= 0.70
+            assert targets[-1].header.frame_id == "base_link"
+            assert abs(targets[-1].targets[0].grasp_pose.pose.position.z - (-0.075)) < 1e-6
             print("PASS: controlled YOLO result becomes typed pixel box and PickTarget", flush=True)
 
             for number in (1, 2):
@@ -245,7 +266,7 @@ def run(dashboard):
         finally:
             if executor is not None:
                 executor.shutdown()
-            for node in (detector, probe):
+            for node in (detector, probe, startup_dashboard):
                 if node is not None:
                     node.destroy_node()
             if rclpy.ok():

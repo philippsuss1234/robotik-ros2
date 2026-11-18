@@ -25,6 +25,7 @@ class DashboardNode(Node):
         self.start_client = self.create_client(Trigger, 'start_cycle')
         self.stop_client = self.create_client(Trigger, 'stop_cycle')
         self.reset_client = self.create_client(Trigger, 'reset_cycle')
+        self.calibration_client = self.create_client(Trigger, 'calibrate_camera')
         self.create_subscription(String, 'system_state', self.state_callback, STATUS_QOS)
         self.create_subscription(String, 'error_status', self.error_callback, STATUS_QOS)
         self.create_subscription(String, 'process_message', self.message_callback, STATUS_QOS)
@@ -37,6 +38,49 @@ class DashboardNode(Node):
         self.robot_ready_last_seen = None
         self.stop_confirmed = False
         self.declare_parameter('robot_ready_timeout_sec', 1.5)
+        self.calibration_future = None
+        self.calibration_timer = None
+
+    def begin_startup_calibration(self):
+        if self.calibration_timer is not None or self.calibration_future is not None:
+            return
+        self.process_text = 'Kamerakalibrierung wird angefordert...'
+        self.calibration_timer = self.create_timer(
+            0.2,
+            self.request_startup_calibration,
+        )
+
+    def request_startup_calibration(self):
+        if not self.calibration_client.service_is_ready():
+            self.get_logger().warning(
+                'Kalibrier-Service noch nicht verfügbar; versuche es erneut.',
+                throttle_duration_sec=5,
+            )
+            return
+
+        self.calibration_timer.cancel()
+        try:
+            self.calibration_future = self.calibration_client.call_async(Trigger.Request())
+        except Exception as exc:
+            self.process_text = f'Kamerakalibrierung fehlgeschlagen: {exc}'
+            self.get_logger().error(self.process_text)
+            return
+        self.calibration_future.add_done_callback(self.startup_calibration_result)
+
+    def startup_calibration_result(self, future):
+        try:
+            result = future.result()
+        except Exception as exc:
+            self.process_text = f'Kamerakalibrierung fehlgeschlagen: {exc}'
+            self.get_logger().error(self.process_text)
+            return
+
+        if result.success:
+            self.process_text = f'Kamerakalibrierung gestartet: {result.message}'
+            self.get_logger().info(self.process_text)
+        else:
+            self.process_text = f'Kamerakalibrierung abgelehnt: {result.message}'
+            self.get_logger().error(self.process_text)
 
     def state_callback(self, msg):
         self.state_text = msg.data
@@ -166,6 +210,7 @@ def main(args=None):
     spin_thread = threading.Thread(target=executor.spin, daemon=True)
     spin_thread.start()
     app = DashboardApp(node)
+    node.begin_startup_calibration()
     try:
         app.run()
     finally:

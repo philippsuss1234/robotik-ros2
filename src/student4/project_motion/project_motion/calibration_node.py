@@ -17,9 +17,16 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 
-from sensor_msgs.msg import CameraInfo, Image
+from sensor_msgs.msg import Image
+from std_srvs.srv import Trigger
 from vision_msgs.msg import Detection2DArray
 
+from project_motion.calibration import (
+    calculate_homography,
+    detect_color_markers,
+    image_to_bgr,
+    transform_pixel,
+)
 from project_interfaces.msg import (
     PickTarget,
     PickTargetArray,
@@ -36,9 +43,67 @@ class CalibrationNode(Node):
         # Kalibrierparameter
         # --------------------------------------------------
 
+        self.declare_parameter("calibration_mode", "markers")
+        self.calibration_mode = self.get_parameter("calibration_mode").value
+        if self.calibration_mode not in ("markers", "mock"):
+            raise ValueError("calibration_mode muss 'markers' oder 'mock' sein.")
+
         self.image_size = None
-        self.camera_info = None
         self.image_center = None
+        self.homography = None
+        self.calibration_requested = self.calibration_mode == "mock"
+        self.marker_names = ("green", "pink", "red", "lila")
+        default_robot_points = {
+            "green": (-0.03969, 0.62510),
+            "pink": (0.10741, 0.52075),
+            "red": (-0.03770, 0.41643),
+            "lila": (0.25618, 0.41778),
+        }
+        self.robot_points = {}
+        default_hues = {"green": 60, "pink": 165, "red": 0, "lila": 130}
+        self.marker_hues = {}
+        for name in self.marker_names:
+            default_x, default_y = default_robot_points[name]
+            self.declare_parameter(f"marker_{name}_x", default_x)
+            self.declare_parameter(f"marker_{name}_y", default_y)
+            self.declare_parameter(f"marker_{name}_hue", default_hues[name])
+            point = (
+                float(self.get_parameter(f"marker_{name}_x").value),
+                float(self.get_parameter(f"marker_{name}_y").value),
+            )
+            hue = int(self.get_parameter(f"marker_{name}_hue").value)
+            if not all(math.isfinite(value) for value in point):
+                raise ValueError(f"Roboterkoordinaten der Markierung {name} müssen endlich sein.")
+            if not 0 <= hue <= 179:
+                raise ValueError(f"HSV-Farbton der Markierung {name} muss zwischen 0 und 179 liegen.")
+            self.robot_points[name] = point
+            self.marker_hues[name] = hue
+        calculate_homography(self.robot_points, self.robot_points)
+
+        self.declare_parameter("marker_hue_tolerance", 6)
+        self.declare_parameter("marker_min_saturation", 70)
+        self.declare_parameter("marker_min_value", 40)
+        self.declare_parameter("marker_min_area_px", 25)
+        self.marker_hue_tolerance = int(self.get_parameter("marker_hue_tolerance").value)
+        self.marker_min_saturation = int(self.get_parameter("marker_min_saturation").value)
+        self.marker_min_value = int(self.get_parameter("marker_min_value").value)
+        self.marker_min_area_px = int(self.get_parameter("marker_min_area_px").value)
+        if not 0 <= self.marker_hue_tolerance <= 90:
+            raise ValueError("marker_hue_tolerance muss zwischen 0 und 90 liegen.")
+        if not 0 <= self.marker_min_saturation <= 255:
+            raise ValueError("marker_min_saturation muss zwischen 0 und 255 liegen.")
+        if not 0 <= self.marker_min_value <= 255:
+            raise ValueError("marker_min_value muss zwischen 0 und 255 liegen.")
+        if self.marker_min_area_px < 1:
+            raise ValueError("marker_min_area_px muss positiv sein.")
+        for index, name in enumerate(self.marker_names):
+            for other_name in self.marker_names[index + 1:]:
+                hue_distance = abs(self.marker_hues[name] - self.marker_hues[other_name])
+                hue_distance = min(hue_distance, 180 - hue_distance)
+                if hue_distance <= 2 * self.marker_hue_tolerance:
+                    raise ValueError(
+                        f"HSV-Farbbereiche für {name} und {other_name} überschneiden sich."
+                    )
 
         # Kameraposition im Robotersystem
         self.declare_parameter("camera_origin_x", 0.40)
@@ -48,8 +113,13 @@ class CalibrationNode(Node):
         self.declare_parameter("pixel_scale_x", 0.0005)
         self.declare_parameter("pixel_scale_y", 0.0005)
 
-        # Greifhöhe über Tisch
+        # Z-Koordinate der Arbeitsfläche und Greifabstand darüber, in Metern
+        self.declare_parameter("work_surface_z", -0.095)
         self.declare_parameter("grasp_height", 0.02)
+        work_surface_z = float(self.get_parameter("work_surface_z").value)
+        grasp_height = float(self.get_parameter("grasp_height").value)
+        if not math.isfinite(work_surface_z) or not math.isfinite(grasp_height):
+            raise ValueError("work_surface_z und grasp_height müssen endlich sein.")
 
         # Arbeitsraumgrenzen
         self.declare_parameter("workspace_x_min", 0.20)
@@ -57,6 +127,9 @@ class CalibrationNode(Node):
 
         self.declare_parameter("workspace_y_min", -0.30)
         self.declare_parameter("workspace_y_max", 0.30)
+        self.declare_parameter("robot_frame_id", "mock_base_link")
+        if not self.get_parameter("robot_frame_id").value:
+            raise ValueError("robot_frame_id darf nicht leer sein.")
 
         # Publisher
         self.publisher = self.create_publisher(
@@ -72,6 +145,11 @@ class CalibrationNode(Node):
             self.on_detections,
             10
         )
+        self.calibration_service = self.create_service(
+            Trigger,
+            "calibrate_camera",
+            self.on_calibrate_camera,
+        )
 
         self.create_subscription(
             Image,
@@ -80,16 +158,21 @@ class CalibrationNode(Node):
             qos_profile_sensor_data
         )
 
-        self.create_subscription(
-            CameraInfo,
-            "camera/camera_info",
-            self.on_camera_info,
-            10
-        )
+        self.get_logger().info(f"Kalibrier-Node gestartet (Modus: {self.calibration_mode}).")
 
-        self.get_logger().info(
-            "Calibration Node gestartet."
-        )
+    def on_calibrate_camera(self, request, response):
+        del request
+        if self.calibration_mode == "mock":
+            response.success = True
+            response.message = "Mock-Modus: keine Kamerakalibrierung erforderlich."
+            return response
+
+        self.homography = None
+        self.calibration_requested = True
+        response.success = True
+        response.message = "Kalibrierung angefordert; warte auf alle vier Farbmarkierungen."
+        self.get_logger().info("Neue Kamerakalibrierung angefordert.")
+        return response
 
     # ======================================================
     # Pixel -> Roboterkoordinaten
@@ -99,73 +182,87 @@ class CalibrationNode(Node):
         if image.width <= 0 or image.height <= 0:
             return
         self.image_size = (image.width, image.height)
-        self.update_image_center()
-
-    def on_camera_info(self, info: CameraInfo):
-        valid = (
-            info.width > 0
-            and info.height > 0
-            and len(info.k) == 9
-            and all(math.isfinite(info.k[index]) for index in (0, 2, 4, 5))
-            and info.k[0] > 0
-            and info.k[4] > 0
-            and 0 <= info.k[2] <= info.width
-            and 0 <= info.k[5] <= info.height
-        )
-        if not valid:
-            self.camera_info = None
+        if self.calibration_mode == "mock":
             self.update_image_center()
-            self.get_logger().warning("Ungültige CameraInfo; verwende Bildmitte.")
             return
 
-        self.camera_info = (info.width, info.height, info.k[2], info.k[5])
-        self.update_image_center()
+        if not self.calibration_requested:
+            return
+
+        if self.homography is not None:
+            return
+
+        try:
+            frame = image_to_bgr(image)
+            marker_centers = detect_color_markers(
+                frame,
+                self.marker_hues,
+                self.marker_hue_tolerance,
+                self.marker_min_saturation,
+                self.marker_min_value,
+                self.marker_min_area_px,
+            )
+        except ValueError as error:
+            self.get_logger().warning(
+                f"Kalibrierbild kann nicht verarbeitet werden: {error}",
+                throttle_duration_sec=5,
+            )
+            return
+
+        missing = [name for name in self.marker_names if name not in marker_centers]
+        if missing:
+            self.get_logger().warning(
+                f"Warte auf Kalibrierplatte; Markierungen fehlen: {', '.join(missing)}.",
+                throttle_duration_sec=5,
+            )
+            return
+
+        try:
+            self.homography = calculate_homography(marker_centers, self.robot_points)
+        except ValueError as error:
+            self.get_logger().warning(
+                f"Kalibrierung noch nicht möglich: {error}",
+                throttle_duration_sec=5,
+            )
+            return
+
+        self.calibration_requested = False
+        detected = ", ".join(
+            f"{name}=({marker_centers[name][0]:.1f}, {marker_centers[name][1]:.1f}) px"
+            for name in self.marker_names
+        )
+        matrix_rows = "; ".join(
+            "[" + ", ".join(f"{value:.8g}" for value in row) + "]"
+            for row in self.homography
+        )
+        self.get_logger().info(
+            f"Vierpunktkalibrierung erfolgreich: {detected}; "
+            f"Homographie Pixel -> {self.get_parameter('robot_frame_id').value} "
+            f"(x/y in Metern): [{matrix_rows}]"
+        )
 
     def update_image_center(self):
         if self.image_size is not None:
             width, height = self.image_size
-            if self.camera_info is not None:
-                info_width, info_height, center_x, center_y = self.camera_info
-                if (info_width, info_height) == self.image_size:
-                    self.image_center = (center_x, center_y)
-                    return
             self.image_center = (width / 2.0, height / 2.0)
-        elif self.camera_info is not None:
-            _, _, center_x, center_y = self.camera_info
-            self.image_center = (center_x, center_y)
 
     def pixel_to_robot(self, pixel_x, pixel_y):
-
-        image_center_x, image_center_y = self.image_center
-
-        camera_origin_x = self.get_parameter(
-            "camera_origin_x").value
-
-        camera_origin_y = self.get_parameter(
-            "camera_origin_y").value
-
-        pixel_scale_x = self.get_parameter(
-            "pixel_scale_x").value
-
-        pixel_scale_y = self.get_parameter(
-            "pixel_scale_y").value
-
-        # Abstand von Bildmitte berechnen
-        delta_x = pixel_x - image_center_x
-        delta_y = pixel_y - image_center_y
-
-        # Pixel -> Meter
-        robot_x = (
-            camera_origin_x +
-            delta_x * pixel_scale_x
-        )
-
-        robot_y = (
-            camera_origin_y +
-            delta_y * pixel_scale_y
-        )
-
-        return robot_x, robot_y
+        if self.calibration_mode == "mock":
+            image_center_x, image_center_y = self.image_center
+            delta_x = pixel_x - image_center_x
+            delta_y = pixel_y - image_center_y
+            robot_x = (
+                self.get_parameter("camera_origin_x").value
+                + delta_x * self.get_parameter("pixel_scale_x").value
+            )
+            robot_y = (
+                self.get_parameter("camera_origin_y").value
+                + delta_y * self.get_parameter("pixel_scale_y").value
+            )
+            return robot_x, robot_y
+        if self.homography is None:
+            return None
+        return transform_pixel(self.homography, pixel_x, pixel_y)
 
     # ======================================================
     # Sicherheitsprüfung
@@ -204,16 +301,22 @@ class CalibrationNode(Node):
     # ======================================================
 
     def on_detections(self, detections):
-        if self.image_center is None:
+        if (self.calibration_mode == "markers" and self.homography is None):
             self.get_logger().warning(
-                "Keine Bildgröße oder CameraInfo für die Koordinatenumrechnung verfügbar."
+                "PickTargets warten auf die automatische Vierpunktkalibrierung.",
+                throttle_duration_sec=5,
+            )
+            return
+        if self.calibration_mode == "mock" and self.image_center is None:
+            self.get_logger().warning(
+                "Keine Bildgröße für die Mock-Koordinatenumrechnung verfügbar."
             )
             return
 
         message = PickTargetArray()
 
         message.header.stamp = detections.header.stamp
-        message.header.frame_id = "mock_base_link"
+        message.header.frame_id = self.get_parameter("robot_frame_id").value
 
         #
         # NICHT auf echter Hardware verwendbar
@@ -247,10 +350,16 @@ class CalibrationNode(Node):
             # Transformation
             # ----------------------------------
 
-            robot_x, robot_y = self.pixel_to_robot(
+            robot_position = self.pixel_to_robot(
                 pixel_x,
                 pixel_y
             )
+            if robot_position is None:
+                self.get_logger().warning(
+                    f"Objekt {detection.id} konnte nicht in Roboterkoordinaten umgerechnet werden."
+                )
+                continue
+            robot_x, robot_y = robot_position
 
             # ----------------------------------
             # Sicherheitsprüfung
@@ -289,7 +398,7 @@ class CalibrationNode(Node):
             )
 
             target.grasp_pose.header.frame_id = (
-                "mock_base_link"
+                message.header.frame_id
             )
 
             # Position
@@ -303,9 +412,8 @@ class CalibrationNode(Node):
             )
 
             target.grasp_pose.pose.position.z = (
-                self.get_parameter(
-                    "grasp_height"
-                ).value
+                self.get_parameter("work_surface_z").value
+                + self.get_parameter("grasp_height").value
             )
 
             # TCP nach unten

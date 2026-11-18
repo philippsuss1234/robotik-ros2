@@ -9,6 +9,8 @@ import time
 os.environ['ROS_DOMAIN_ID'] = '86'
 os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'LOCALHOST'
 
+import cv2
+import numpy as np
 import rclpy
 from action_msgs.msg import GoalStatus
 from rclpy.action import ActionClient
@@ -72,7 +74,9 @@ def verify_team_pc_typed_flow():
     with tempfile.TemporaryFile(mode='w+') as log:
         process = subprocess.Popen(
             ['ros2', 'launch', 'project_bringup', 'team_pc.launch.py',
-             'detector:=false', 'object_timeout_sec:=5.0'],
+             'detector:=false', 'object_timeout_sec:=5.0',
+             'workspace_x_min:=-1.0', 'workspace_x_max:=1.0',
+             'workspace_y_min:=0.0', 'workspace_y_max:=1.0'],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         node = None
         try:
@@ -92,6 +96,7 @@ def verify_team_pc_typed_flow():
             detection_pub = node.create_publisher(
                 Detection2DArray, '/pc_demo/vision/detections', 10)
             start = node.create_client(Trigger, '/pc_demo/start_cycle')
+            calibrate = node.create_client(Trigger, '/pc_demo/calibrate_camera')
 
             wait(
                 node,
@@ -118,7 +123,15 @@ def verify_team_pc_typed_flow():
             image.height, image.width = 480, 640
             image.encoding = 'rgb8'
             image.step = 640 * 3
-            image.data = bytes(image.height * image.step)
+            frame = np.zeros((image.height, image.width, 3), dtype=np.uint8)
+            marker_hues = {'green': 60, 'pink': 165, 'red': 0, 'lila': 130}
+            marker_positions = {'green': (160, 120), 'pink': (480, 120),
+                                'red': (160, 360), 'lila': (480, 360)}
+            for name, hue in marker_hues.items():
+                hsv = np.uint8([[[hue, 255, 255]]])
+                color = tuple(int(value) for value in cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)[0, 0])
+                cv2.circle(frame, marker_positions[name], 10, color, thickness=-1)
+            image.data = frame.tobytes()
             image.header.frame_id = 'camera_optical_frame'
 
             detection = Detection2D()
@@ -130,6 +143,21 @@ def verify_team_pc_typed_flow():
             hypothesis.hypothesis.class_id = 'Cube'
             hypothesis.hypothesis.score = 0.99
             detection.results = [hypothesis]
+
+            image.header.stamp = node.get_clock().now().to_msg()
+            detection.header = image.header
+            array = Detection2DArray()
+            array.header = image.header
+            array.detections = [detection]
+            image_pub.publish(image)
+            detection_pub.publish(array)
+            spin_for(node, 0.2)
+            assert not targets, 'PickTargets were published before the dashboard calibration request'
+
+            wait(node, calibrate.service_is_ready)
+            calibration_future = calibrate.call_async(Trigger.Request())
+            wait(node, calibration_future.done)
+            assert calibration_future.result().success, calibration_future.result().message
 
             for _ in range(10):
                 image.header.stamp = node.get_clock().now().to_msg()
@@ -147,8 +175,10 @@ def verify_team_pc_typed_flow():
             wait(node, lambda: states[-1] == 'FINISHED')
             target = targets[-1].targets[0]
             assert target.class_id == 'Cube'
-            assert abs(target.grasp_pose.pose.position.x - 0.4) < 1e-6
-            assert abs(target.grasp_pose.pose.position.y) < 1e-6
+            assert targets[-1].header.frame_id == 'base_link'
+            assert -1.0 <= target.grasp_pose.pose.position.x <= 1.0
+            assert 0.0 <= target.grasp_pose.pose.position.y <= 1.0
+            assert abs(target.grasp_pose.pose.position.z - (-0.075)) < 1e-6
             print('PASS: team_pc typed detections complete a cycle without detector dependency')
         except Exception:
             log.seek(0)

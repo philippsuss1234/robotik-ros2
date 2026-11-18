@@ -10,8 +10,9 @@ wurde der gemeinsame Aufbau mit echter Logitech-C270-Kamera und echter YOLO-Erke
 Ein Würfel löste den Ablauf bis `FINISHED` aus. Ohne Würfel führte das Suchzeitlimit zum
 erwarteten Fehler `E002`. STOP und RESET sind geprüft und in den Demoaufnahmen dokumentiert.
 
-**Bewegung und Greifer sind simuliert.** Kalibrierte Greifposen und echte Roboteransteuerung
-sind noch nicht integriert. Die Objekterkennung stammt von Student 2, Zustandsmaschine und
+**Bewegung und Greifer sind simuliert.** Eine planare Vierpunktkalibrierung der Kamera ist
+implementiert, aber am realen Aufbau noch nicht validiert; kalibrierte Greifposen und echte
+Roboteransteuerung sind noch nicht integriert. Die Objekterkennung stammt von Student 2, Zustandsmaschine und
 Bedienoberfläche von Student 3; Student 1 übernimmt Infrastruktur und gemeinsame Integration.
 
 - [Projektstand, Beitrag von Student 1 und nächste Aufgaben](docs/PROJEKTSTAND_2026-11-04.md)
