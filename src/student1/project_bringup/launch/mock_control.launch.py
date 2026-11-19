@@ -30,6 +30,11 @@ def generate_launch_description():
             package='project_motion',
             executable='robot_motion',
             name='robot_motion_node',
+            parameters=[{
+                'workspace_x_min': -1.0, 'workspace_x_max': 1.0,
+                'workspace_y_min': -1.0, 'workspace_y_max': 1.0,
+                'workspace_z_min': -1.0, 'workspace_z_max': 1.0,
+            }],
             output='screen'
         ),
 

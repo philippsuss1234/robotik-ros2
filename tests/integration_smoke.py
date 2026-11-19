@@ -323,7 +323,8 @@ def main():
             call(start)
             wait(node, lambda: states[-1] in ('FINISHED', 'ERROR'))
             assert states[-1] == 'FINISHED', states
-            expected = ['SEARCH_OBJECT', 'MOVE_TO_OBJECT', 'GRIP_OBJECT', 'MOVE_TO_TARGET',
+            expected = ['INITIAL_GRIPPER_OPEN', 'MOVE_TO_HOME', 'SEARCH_OBJECT',
+                        'MOVE_TO_OBJECT', 'GRIP_OBJECT', 'MOVE_TO_TARGET',
                         'RELEASE_OBJECT', 'RETURN_HOME', 'FINISHED']
             assert all(state in states for state in expected), states
             print('PASS: existing Student 3 state machine completes a typed-action cycle')

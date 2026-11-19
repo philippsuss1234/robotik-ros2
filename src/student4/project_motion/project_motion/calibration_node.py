@@ -122,11 +122,12 @@ class CalibrationNode(Node):
             raise ValueError("work_surface_z und grasp_height müssen endlich sein.")
 
         # Arbeitsraumgrenzen
-        self.declare_parameter("workspace_x_min", 0.20)
-        self.declare_parameter("workspace_x_max", 0.60)
-
-        self.declare_parameter("workspace_y_min", -0.30)
-        self.declare_parameter("workspace_y_max", 0.30)
+        self.declare_parameter("workspace_x_min", -0.040)
+        self.declare_parameter("workspace_x_max", 0.265)
+        self.declare_parameter("workspace_y_min", 0.200)
+        self.declare_parameter("workspace_y_max", 0.660)
+        self.declare_parameter("workspace_z_min", -0.095)
+        self.declare_parameter("workspace_z_max", 0.200)
         self.declare_parameter("robot_frame_id", "mock_base_link")
         if not self.get_parameter("robot_frame_id").value:
             raise ValueError("robot_frame_id darf nicht leer sein.")
@@ -268,7 +269,7 @@ class CalibrationNode(Node):
     # Sicherheitsprüfung
     # ======================================================
 
-    def inside_workspace(self, x, y):
+    def inside_workspace(self, x, y, z):
 
         x_min = self.get_parameter(
             "workspace_x_min").value
@@ -281,20 +282,17 @@ class CalibrationNode(Node):
 
         y_max = self.get_parameter(
             "workspace_y_max").value
+        z_min = self.get_parameter(
+            "workspace_z_min").value
+        z_max = self.get_parameter(
+            "workspace_z_max").value
 
-        if x < x_min:
-            return False
-
-        if x > x_max:
-            return False
-
-        if y < y_min:
-            return False
-
-        if y > y_max:
-            return False
-
-        return True
+        return (
+            all(math.isfinite(value) for value in (x, y, z))
+            and x_min < x < x_max
+            and y_min < y < y_max
+            and z_min < z < z_max
+        )
 
     # ======================================================
     # Erkennung verarbeiten
@@ -321,7 +319,7 @@ class CalibrationNode(Node):
         #
         # NICHT auf echter Hardware verwendbar
         #
-        message.is_mock = True
+        message.is_mock = self.calibration_mode == "mock"
 
         for detection in detections.detections:
 
@@ -365,9 +363,11 @@ class CalibrationNode(Node):
             # Sicherheitsprüfung
             # ----------------------------------
 
-            if not self.inside_workspace(
-                    robot_x,
-                    robot_y):
+            grasp_z = (
+                self.get_parameter("work_surface_z").value
+                + self.get_parameter("grasp_height").value
+            )
+            if not self.inside_workspace(robot_x, robot_y, grasp_z):
 
                 self.get_logger().warning(
                     f"Objekt {detection.id} "
@@ -411,10 +411,7 @@ class CalibrationNode(Node):
                 robot_y
             )
 
-            target.grasp_pose.pose.position.z = (
-                self.get_parameter("work_surface_z").value
-                + self.get_parameter("grasp_height").value
-            )
+            target.grasp_pose.pose.position.z = grasp_z
 
             # TCP nach unten
 

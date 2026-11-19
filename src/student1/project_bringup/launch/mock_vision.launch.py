@@ -24,7 +24,12 @@ def generate_launch_description():
             package='project_motion',
             executable='calibration_node',
             name='calibration_node',
-            parameters=[{'calibration_mode': 'mock'}],
+            parameters=[{
+                'calibration_mode': 'mock',
+                'workspace_x_min': -1.0, 'workspace_x_max': 1.0,
+                'workspace_y_min': -1.0, 'workspace_y_max': 1.0,
+                'workspace_z_min': -1.0, 'workspace_z_max': 1.0,
+            }],
             output='screen'
         ),
 

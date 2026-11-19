@@ -2,6 +2,8 @@ geometry_msgs/PoseStamped target
 string detection_id
 float64 velocity_scaling 0.1
 bool mock_mode true
+string[] joint_names
+float64[] joint_positions
 ---
 uint16 OK=0
 uint16 INVALID_GOAL=1

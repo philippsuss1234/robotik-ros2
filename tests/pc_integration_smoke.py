@@ -237,7 +237,8 @@ def run(dashboard):
                 call("start_cycle")
                 wait(lambda: states[-1] in ("FINISHED", "ERROR"))
                 assert states[-1] == "FINISHED", states[first:]
-                expected = ("SEARCH_OBJECT", "MOVE_TO_OBJECT", "GRIP_OBJECT",
+                expected = ("INITIAL_GRIPPER_OPEN", "MOVE_TO_HOME", "SEARCH_OBJECT",
+                            "MOVE_TO_OBJECT", "GRIP_OBJECT",
                             "MOVE_TO_TARGET", "RELEASE_OBJECT", "RETURN_HOME", "FINISHED")
                 assert all(s in states[first:] for s in expected), states[first:]
                 print(f"PASS: controlled detection completes FSM cycle {number} with motion simulation", flush=True)

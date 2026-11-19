@@ -205,7 +205,19 @@ class StateMachineNode(Node):
 
     def on_state_entered(self):
 
-        if self.state == State.MOVE_TO_OBJECT:
+        if self.state == State.INITIAL_GRIPPER_OPEN:
+            self.publish_command(
+                self.gripper_command_pub,
+                'OPEN'
+            )
+
+        elif self.state == State.MOVE_TO_HOME:
+            self.publish_command(
+                self.motion_command_pub,
+                'MOVE_HOME'
+            )
+
+        elif self.state == State.MOVE_TO_OBJECT:
 
             self.publish_command(
                 self.motion_command_pub,
@@ -267,7 +279,7 @@ class StateMachineNode(Node):
 
         response.success = self.transition(
             Event.START,
-            'Suche nach einem Objekt.'
+            'Greifer wird geöffnet; Roboter fährt zur Homeposition.'
         )
 
         response.message = (
@@ -424,6 +436,8 @@ class StateMachineNode(Node):
             msg: String):
 
         if self.state not in (
+            State.INITIAL_GRIPPER_OPEN,
+            State.MOVE_TO_HOME,
             State.MOVE_TO_OBJECT,
             State.MOVE_TO_TARGET,
             State.RETURN_HOME
@@ -449,6 +463,7 @@ class StateMachineNode(Node):
             msg: String):
 
         if self.state not in (
+            State.INITIAL_GRIPPER_OPEN,
             State.GRIP_OBJECT,
             State.RELEASE_OBJECT
         ):
@@ -550,6 +565,8 @@ class StateMachineNode(Node):
                 )
 
         elif self.state in (
+            State.INITIAL_GRIPPER_OPEN,
+            State.MOVE_TO_HOME,
             State.MOVE_TO_OBJECT,
             State.GRIP_OBJECT,
             State.MOVE_TO_TARGET,

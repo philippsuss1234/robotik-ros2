@@ -173,6 +173,7 @@ class DashboardApp:
         self.ready_label.configure(foreground='#26734d' if robot_ready else '#a33a32')
 
         active_states = {
+            'INITIAL_GRIPPER_OPEN', 'MOVE_TO_HOME',
             'SEARCH_OBJECT', 'MOVE_TO_OBJECT', 'GRIP_OBJECT', 'MOVE_TO_TARGET',
             'RELEASE_OBJECT', 'RETURN_HOME',
         }

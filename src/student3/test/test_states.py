@@ -7,7 +7,9 @@ class TestStateLogic(unittest.TestCase):
     def test_complete_pick_and_place_cycle(self):
         logic = StateLogic()
         transitions = [
-            (Event.START, State.SEARCH_OBJECT),
+            (Event.START, State.INITIAL_GRIPPER_OPEN),
+            (Event.GRIPPER_SUCCEEDED, State.MOVE_TO_HOME),
+            (Event.MOTION_SUCCEEDED, State.SEARCH_OBJECT),
             (Event.OBJECT_FOUND, State.MOVE_TO_OBJECT),
             (Event.MOTION_SUCCEEDED, State.GRIP_OBJECT),
             (Event.GRIPPER_SUCCEEDED, State.MOVE_TO_TARGET),

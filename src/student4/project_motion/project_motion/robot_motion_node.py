@@ -1,4 +1,4 @@
-"""Mock action adapter driven by the central state machine."""
+"""State-machine adapter that forwards validated pose goals to a motion backend."""
 import copy
 import math
 
@@ -21,13 +21,33 @@ class RobotMotionNode(Node):
         self.goal_handle = None
         self.goal_pending = False
         self.stop_requested = False
+        self.pending_object_motion = False
 
-        self.declare_parameter('target_x', 0.30)
-        self.declare_parameter('target_y', 0.20)
-        self.declare_parameter('target_z', 0.02)
-        self.declare_parameter('home_x', 0.30)
-        self.declare_parameter('home_y', 0.0)
-        self.declare_parameter('home_z', 0.40)
+        self.declare_parameter('target_x', -0.030)
+        self.declare_parameter('target_y', 0.300)
+        self.declare_parameter('target_z', -0.094)
+        self.declare_parameter('home_x', 0.19729)
+        self.declare_parameter('home_y', 0.252)
+        self.declare_parameter('home_z', 0.03989)
+        self.declare_parameter('mock_mode', True)
+        self.declare_parameter('robot_frame_id', 'mock_base_link')
+        self.declare_parameter('workspace_x_min', -0.040)
+        self.declare_parameter('workspace_x_max', 0.265)
+        self.declare_parameter('workspace_y_min', 0.200)
+        self.declare_parameter('workspace_y_max', 0.660)
+        self.declare_parameter('workspace_z_min', -0.095)
+        self.declare_parameter('workspace_z_max', 0.200)
+        self.declare_parameter(
+            'home_joint_names',
+            [
+                'shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint',
+                'wrist_1_joint', 'wrist_2_joint', 'wrist_3_joint',
+            ],
+        )
+        self.declare_parameter(
+            'home_joint_positions',
+            [math.radians(value) for value in (-157.9, -112.43, 137.77, -113.0, -85.48, -21.32)],
+        )
         self.declare_parameter('minimum_confidence', 0.70)
 
         self.motion = ActionClient(self, MoveToPose, 'motion/move_to_pose')
@@ -38,14 +58,17 @@ class RobotMotionNode(Node):
         self.create_subscription(String, 'motion_command', self.on_command, 10)
 
     def on_state(self, message):
-        if message.data == 'SEARCH_OBJECT' and self.state != 'SEARCH_OBJECT':
+        if message.data == 'IDLE':
             self.selected_target = None
+            self.pending_object_motion = False
         self.state = message.data
 
     def on_targets(self, message):
-        if self.state != 'SEARCH_OBJECT' or not message.is_mock:
+        if self.state not in ('SEARCH_OBJECT', 'MOVE_TO_OBJECT'):
             return
-        if message.header.frame_id != 'mock_base_link':
+        mock_mode = bool(self.get_parameter('mock_mode').value)
+        frame_id = str(self.get_parameter('robot_frame_id').value)
+        if message.is_mock != mock_mode or message.header.frame_id != frame_id:
             return
 
         now = self.get_clock().now().nanoseconds
@@ -61,7 +84,7 @@ class RobotMotionNode(Node):
                 and target.class_id
                 and math.isfinite(target.confidence)
                 and minimum_confidence <= target.confidence <= 1.0
-                and target.grasp_pose.header.frame_id == 'mock_base_link'
+                and target.grasp_pose.header.frame_id == frame_id
                 and target.grasp_pose.header.stamp == message.header.stamp
             )
         ]
@@ -69,17 +92,26 @@ class RobotMotionNode(Node):
             self.selected_target = copy.deepcopy(
                 max(valid, key=lambda target: target.confidence)
             )
+            if self.state == 'MOVE_TO_OBJECT' and self.pending_object_motion:
+                self.pending_object_motion = False
+                self.send_motion_command('MOVE_TO_OBJECT')
 
     def on_command(self, message):
         if message.data == 'STOP':
             self.stop()
             return
-        if message.data not in ('MOVE_TO_OBJECT', 'MOVE_TO_TARGET', 'RETURN_HOME'):
+        if message.data not in (
+            'MOVE_TO_OBJECT', 'MOVE_TO_TARGET', 'MOVE_HOME', 'RETURN_HOME'
+        ):
             self.publish_status('FAILED: unknown motion command')
             return
-        if self.selected_target is None:
-            self.publish_status('FAILED: no fresh mock target selected')
+        if self.selected_target is None and message.data == 'MOVE_TO_OBJECT':
+            self.pending_object_motion = True
             return
+        self.send_motion_command(message.data)
+
+    def send_motion_command(self, command):
+        is_home = command in ('MOVE_HOME', 'RETURN_HOME')
         if self.goal_pending or self.goal_handle is not None:
             self.publish_status('FAILED: motion action already active')
             return
@@ -88,22 +120,47 @@ class RobotMotionNode(Node):
             return
 
         goal = MoveToPose.Goal()
-        goal.mock_mode = True
+        goal.mock_mode = bool(self.get_parameter('mock_mode').value)
         goal.velocity_scaling = 0.2
-        goal.detection_id = self.selected_target.detection_id
-        goal.target = copy.deepcopy(self.selected_target.grasp_pose)
+        goal.target.header.frame_id = str(self.get_parameter('robot_frame_id').value)
+        if self.selected_target is not None:
+            goal.detection_id = self.selected_target.detection_id
+            goal.target = copy.deepcopy(self.selected_target.grasp_pose)
+        goal.target.pose.orientation.x = 1.0
+        goal.target.pose.orientation.w = 0.0
 
-        if message.data == 'MOVE_TO_TARGET':
+        if command == 'MOVE_TO_TARGET':
             goal.target.pose.position.x = float(self.get_parameter('target_x').value)
             goal.target.pose.position.y = float(self.get_parameter('target_y').value)
             goal.target.pose.position.z = float(self.get_parameter('target_z').value)
-        elif message.data == 'RETURN_HOME':
+        elif is_home:
             goal.target.pose.position.x = float(self.get_parameter('home_x').value)
             goal.target.pose.position.y = float(self.get_parameter('home_y').value)
             goal.target.pose.position.z = float(self.get_parameter('home_z').value)
+            goal.joint_names = list(self.get_parameter('home_joint_names').value)
+            goal.joint_positions = list(
+                self.get_parameter('home_joint_positions').value
+            )
+
+        if not self.inside_workspace(goal.target.pose.position):
+            self.publish_status('FAILED: target lies outside the configured workspace')
+            return
 
         goal.target.header.stamp = self.get_clock().now().to_msg()
         self.send_goal(goal)
+
+    def inside_workspace(self, position):
+        bounds = (
+            ('workspace_x_min', 'workspace_x_max', position.x),
+            ('workspace_y_min', 'workspace_y_max', position.y),
+            ('workspace_z_min', 'workspace_z_max', position.z),
+        )
+        return all(
+            math.isfinite(value)
+            and float(self.get_parameter(lower).value) < value
+            < float(self.get_parameter(upper).value)
+            for lower, upper, value in bounds
+        )
 
     def send_goal(self, goal):
         self.sequence += 1

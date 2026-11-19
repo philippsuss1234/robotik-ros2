@@ -55,7 +55,12 @@ class ActuatorsMock(Node):
         return self.reserve(valid)
 
     def accept_gripper(self, request):
-        return self.reserve(request.mock_mode and request.command in (request.OPEN, request.CLOSE))
+        valid_force = math.isfinite(request.force_fraction) and 0.0 <= request.force_fraction <= 1.0
+        return self.reserve(
+            request.mock_mode
+            and request.command in (request.OPEN, request.CLOSE)
+            and valid_force
+        )
 
     def execute(self, handle, action_type):
         result = action_type.Result()
