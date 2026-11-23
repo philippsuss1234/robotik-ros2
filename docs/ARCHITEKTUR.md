@@ -46,6 +46,42 @@ Mock-Kalibrierung und Mock-Action-Servern. Die Zustandsmaschine nutzt `PickTarge
 Vertrag, Einheiten und Mock-Testbefehle: [SCHNITTSTELLEN_V1.md](SCHNITTSTELLEN_V1.md).
 Die festen Testposen sind keine Kamera-zu-Roboter-Kalibrierung.
 
+## UR5e-Planung ohne Hardware
+
+`project_motion ur5e_moveit_mock.launch.py` startet das UR5e-Modell und MoveIt 2 mit
+`use_mock_hardware:=true`. Damit lassen sich IK und Bewegungsplanung offline untersuchen;
+dieser Launch verbindet sich nicht mit einem realen Roboter und simuliert keine vollständige
+Physik. Er enthält noch nicht die projektspezifische Trajektorien-Sicherheitsprüfung.
+
+Für die Verbindung einer Zielpose mit einer MoveIt-Planung:
+
+```bash
+ros2 launch project_motion ur5e_vision_planner_mock.launch.py
+```
+
+Der `vision_motion_planner` hört in `/pc_demo` auf `pick_targets` und `motion_command`.
+Bei `MOVE_TO_OBJECT` plant er mit `MoveGroupSequence` sieben Armzielstufen:
+Vorgriff, Greifen, Anheben, Vor-Ablage, Ablage, Rückzug und Home. Die Ablagepose,
+Anfahrhöhe und Home-Gelenkstellung sind Konfiguration; fehlen sie oder liegen Wegpunkte
+außerhalb des Arbeitsraums, wird die Planung abgelehnt. Die Arbeitsraumgrenzen sind ein
+planerisches Begrenzungsfeld, noch keine Hindernis-/Tischgeometrie. MoveIt darf diese
+Stufen zu einer durchgehenden Armtrajektorie zusammenfassen. Die Mock-Launchwerte,
+einschließlich der erweiterten Pose-Toleranzen und Planungszeit, dienen nur dem
+Funktionstest. Auch das Mock-Workspace-Feld ist erweitert, damit die simulierte Home-Pose
+innerhalb des Suchraums liegt. Keine dieser Werte ist für die reale Arbeitszelle validiert.
+
+Die Planung läuft mit `plan_only`; MoveIt stellt die Trajektorien zur Anzeige bereit.
+Es gibt keine Ausführung und keinen Erfolg an die Zustandsmaschine. Greiferaktionen,
+Gripper-Collision-Geometry und der projektspezifische Singularitäts-/Trajektorienfilter
+fehlen weiterhin. Der Mock-Launch verwendet ausdrücklich synthetische Ablage-/Home-Werte
+und akzeptiert Mock-Targets; diese Werte dürfen nicht für Hardware übernommen werden.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 launch project_motion ur5e_moveit_mock.launch.py
+```
+
 ## Nächster Ausbau für den echten Roboter
 
 Kamera → Erkennung → kalibrierte Positionsberechnung → Ablaufsteuerung → echte Bewegung und Greifer.
