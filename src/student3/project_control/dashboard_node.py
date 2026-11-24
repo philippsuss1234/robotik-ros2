@@ -31,13 +31,24 @@ class DashboardNode(Node):
         self.create_subscription(String, 'process_message', self.message_callback, STATUS_QOS)
         self.create_subscription(Bool, 'stop_confirmed', self.stop_confirmed_callback, STATUS_QOS)
         self.create_subscription(Bool, 'robot_ready', self.robot_ready_callback, 10)
+        self.create_subscription(
+            String,
+            'calibration_status',
+            self.calibration_status_callback,
+            STATUS_QOS,
+        )
+        self.create_subscription(Bool, 'vision_ready', self.vision_ready_callback, 10)
         self.state_text = 'UNBEKANNT'
         self.error_text = ''
         self.process_text = 'Verbinde...'
+        self.calibration_text = 'Status wird erwartet...'
         self.robot_ready = False
         self.robot_ready_last_seen = None
+        self.vision_ready = False
+        self.vision_ready_last_seen = None
         self.stop_confirmed = False
         self.declare_parameter('robot_ready_timeout_sec', 1.5)
+        self.declare_parameter('vision_ready_timeout_sec', 1.5)
         self.calibration_future = None
         self.calibration_timer = None
 
@@ -91,6 +102,9 @@ class DashboardNode(Node):
     def message_callback(self, msg):
         self.process_text = msg.data
 
+    def calibration_status_callback(self, msg):
+        self.calibration_text = msg.data
+
     def stop_confirmed_callback(self, msg):
         self.stop_confirmed = msg.data
 
@@ -98,11 +112,21 @@ class DashboardNode(Node):
         self.robot_ready = msg.data
         self.robot_ready_last_seen = time.monotonic()
 
+    def vision_ready_callback(self, msg):
+        self.vision_ready = msg.data
+        self.vision_ready_last_seen = time.monotonic()
+
     def is_robot_ready(self):
         if not self.robot_ready or self.robot_ready_last_seen is None:
             return False
         timeout = float(self.get_parameter('robot_ready_timeout_sec').value)
         return time.monotonic() - self.robot_ready_last_seen <= timeout
+
+    def is_vision_ready(self):
+        if not self.vision_ready or self.vision_ready_last_seen is None:
+            return False
+        timeout = float(self.get_parameter('vision_ready_timeout_sec').value)
+        return time.monotonic() - self.vision_ready_last_seen <= timeout
 
     def call_trigger(self, client, label):
         if not client.service_is_ready():
@@ -125,13 +149,15 @@ class DashboardApp:
         self.node = node
         self.root = tk.Tk()
         self.root.title('UR5 Pick-and-Place')
-        self.root.geometry('620x360')
+        self.root.geometry('700x420')
         self.root.protocol('WM_DELETE_WINDOW', self.close)
 
         self.state_var = tk.StringVar(value='UNBEKANNT')
         self.error_var = tk.StringVar(value='Kein Fehler')
         self.message_var = tk.StringVar(value='Verbinde...')
         self.ready_var = tk.StringVar(value='Roboter: NICHT FREIGEGEBEN')
+        self.calibration_var = tk.StringVar(value='Kamerakalibrierung: Status wird erwartet...')
+        self.vision_var = tk.StringVar(value='Würfelerkennung: keine Rückmeldung')
 
         frame = ttk.Frame(self.root, padding=24)
         frame.pack(fill='both', expand=True)
@@ -140,6 +166,13 @@ class DashboardApp:
         ttk.Label(frame, textvariable=self.state_var, font=('Arial', 18, 'bold')).pack(pady=6)
         self.ready_label = ttk.Label(frame, textvariable=self.ready_var, foreground='#a33a32')
         self.ready_label.pack(pady=4)
+        self.vision_label = ttk.Label(frame, textvariable=self.vision_var)
+        self.vision_label.pack(pady=4)
+        ttk.Label(
+            frame,
+            textvariable=self.calibration_var,
+            wraplength=620,
+        ).pack(pady=4)
         ttk.Label(frame, textvariable=self.message_var, wraplength=540).pack(pady=12)
         ttk.Label(frame, textvariable=self.error_var, foreground='red', wraplength=540).pack(pady=8)
 
@@ -164,8 +197,17 @@ class DashboardApp:
 
     def refresh(self):
         robot_ready = self.node.is_robot_ready()
+        vision_ready = self.node.is_vision_ready()
         self.state_var.set(self.node.state_text)
         self.message_var.set(self.node.process_text)
+        self.calibration_var.set(
+            f'Kamerakalibrierung: {self.node.calibration_text}'
+        )
+        self.vision_var.set(
+            'Würfelerkennung: BEREIT' if vision_ready
+            else 'Würfelerkennung: NICHT BEREIT / keine aktuelle Rückmeldung'
+        )
+        self.vision_label.configure(foreground='#26734d' if vision_ready else '#a33a32')
         self.error_var.set(self.node.error_text or 'Kein Fehler')
         self.ready_var.set(
             'Roboter: FREIGEGEBEN' if robot_ready else 'Roboter: NICHT FREIGEGEBEN'

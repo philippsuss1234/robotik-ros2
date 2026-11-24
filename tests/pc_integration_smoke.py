@@ -155,6 +155,7 @@ def run(dashboard):
             images, arrays, targets, states, errors, readiness, stop_confirmations = (
                 [], [], [], [], [], [], []
             )
+            vision_readiness, calibration_status = [], []
             status_qos = QoSProfile(depth=100, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             probe.create_subscription(Image, "camera/image_raw", images.append, qos_profile_sensor_data)
             probe.create_subscription(Detection2DArray, "vision/detections", arrays.append, 10)
@@ -162,6 +163,15 @@ def run(dashboard):
             probe.create_subscription(String, "system_state", lambda m: states.append(m.data), status_qos)
             probe.create_subscription(String, "error_status", lambda m: errors.append(m.data), status_qos)
             probe.create_subscription(Bool, "robot_ready", lambda m: readiness.append(m.data), 10)
+            probe.create_subscription(
+                Bool, "vision_ready", lambda m: vision_readiness.append(m.data), 10
+            )
+            probe.create_subscription(
+                String,
+                "calibration_status",
+                lambda m: calibration_status.append(m.data),
+                QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
+            )
             probe.create_subscription(
                 Bool, "stop_confirmed", lambda m: stop_confirmations.append(m.data), status_qos)
             clients = {name: probe.create_client(Trigger, name) for name in (
@@ -189,7 +199,10 @@ def run(dashboard):
                 response = future.result()
                 assert response.success, response.message
 
-            wait(lambda: images and arrays and states and readiness, timeout=45)
+            wait(
+                lambda: images and arrays and states and readiness and vision_readiness,
+                timeout=45,
+            )
             if not dashboard:
                 spin_for(0.3)
                 assert not targets, "Calibration ran before a dashboard/startup request"
@@ -197,6 +210,14 @@ def run(dashboard):
                 wait(lambda: startup_dashboard.process_text.startswith(
                     "Kamerakalibrierung gestartet:"
                 ))
+            wait(
+                lambda: any("Abgeschlossen (affin)" in status for status in calibration_status),
+                timeout=15,
+            )
+            assert vision_readiness[-1], "Detector did not report readiness"
+            if startup_dashboard is not None:
+                assert startup_dashboard.calibration_text.startswith("Abgeschlossen (affin)")
+                assert startup_dashboard.is_vision_ready()
             assert images[-1].width == 320 and images[-1].height == 240
             assert images[-1].encoding == "bgr8"
             source_stamps = {(m.header.stamp.sec, m.header.stamp.nanosec) for m in images}

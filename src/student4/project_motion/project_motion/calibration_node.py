@@ -15,9 +15,16 @@ import math
 import rclpy
 
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import (
+    DurabilityPolicy,
+    HistoryPolicy,
+    QoSProfile,
+    ReliabilityPolicy,
+    qos_profile_sensor_data,
+)
 
 from sensor_msgs.msg import Image
+from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from vision_msgs.msg import Detection2DArray
 
@@ -31,6 +38,13 @@ from project_motion.calibration import (
 from project_interfaces.msg import (
     PickTarget,
     PickTargetArray,
+)
+
+CALIBRATION_STATUS_QOS = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=1,
+    reliability=ReliabilityPolicy.RELIABLE,
+    durability=DurabilityPolicy.TRANSIENT_LOCAL,
 )
 
 
@@ -53,6 +67,7 @@ class CalibrationNode(Node):
         self.image_center = None
         self.affine_transform = None
         self.calibration_requested = self.calibration_mode == "mock"
+        self.calibration_status_text = ""
         self.marker_names = ("red", "green", "blue", "turquoise", "yellow")
         default_robot_points_mm = {
             "red": (-3.2, 631.0),
@@ -152,6 +167,16 @@ class CalibrationNode(Node):
             "calibrate_camera",
             self.on_calibrate_camera,
         )
+        self.calibration_status_pub = self.create_publisher(
+            String,
+            "calibration_status",
+            CALIBRATION_STATUS_QOS,
+        )
+        self.set_calibration_status(
+            "Mock-Modus: Kalibrierung nicht erforderlich."
+            if self.calibration_mode == "mock"
+            else "Wartet auf Kalibrieranforderung."
+        )
 
         self.create_subscription(
             Image,
@@ -167,14 +192,24 @@ class CalibrationNode(Node):
         if self.calibration_mode == "mock":
             response.success = True
             response.message = "Mock-Modus: keine Kamerakalibrierung erforderlich."
+            self.set_calibration_status(response.message)
             return response
 
         self.affine_transform = None
         self.calibration_requested = True
         response.success = True
         response.message = "Kalibrierung angefordert; warte auf alle fünf RGB-Farbmarkierungen."
+        self.set_calibration_status("Kalibrierung läuft; suche fünf RGB-Farbmarkierungen.")
         self.get_logger().info("Neue Kamerakalibrierung angefordert.")
         return response
+
+    def set_calibration_status(self, text):
+        if self.calibration_status_text == text:
+            return
+        self.calibration_status_text = text
+        message = String()
+        message.data = text
+        self.calibration_status_pub.publish(message)
 
     # ======================================================
     # Pixel -> Roboterkoordinaten
@@ -203,6 +238,7 @@ class CalibrationNode(Node):
                 self.marker_min_area_px,
             )
         except ValueError as error:
+            self.set_calibration_status(f"Kalibrierbild ungültig: {error}")
             self.get_logger().warning(
                 f"Kalibrierbild kann nicht verarbeitet werden: {error}",
                 throttle_duration_sec=5,
@@ -211,6 +247,9 @@ class CalibrationNode(Node):
 
         missing = [name for name in self.marker_names if name not in marker_centers]
         if missing:
+            self.set_calibration_status(
+                f"Kalibrierung läuft; RGB-Farbmarkierungen fehlen: {', '.join(missing)}."
+            )
             self.get_logger().warning(
                 f"Warte auf Kalibrierplatte; RGB-Markierungen fehlen: {', '.join(missing)}.",
                 throttle_duration_sec=5,
@@ -223,6 +262,7 @@ class CalibrationNode(Node):
                 self.robot_points,
             )
         except ValueError as error:
+            self.set_calibration_status(f"Kalibrierung fehlgeschlagen: {error}")
             self.get_logger().warning(
                 f"Kalibrierung noch nicht möglich: {error}",
                 throttle_duration_sec=5,
@@ -255,6 +295,9 @@ class CalibrationNode(Node):
             f"Abbildung Pixel -> {self.get_parameter('robot_frame_id').value} "
             f"(x/y in Metern): [{matrix_rows}]; "
             f"Fit-Abweichung an den Referenzpunkten: {', '.join(fit_errors)}"
+        )
+        self.set_calibration_status(
+            "Abgeschlossen (affin); Fit-Abweichung: " + ", ".join(fit_errors)
         )
 
     def update_image_center(self):

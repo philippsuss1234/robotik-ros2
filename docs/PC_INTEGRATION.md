@@ -149,6 +149,10 @@ fordert eine neue Kalibrierung an; beim gemeinsamen PC-Launch wird das Gesamtsys
 Schließen des Dashboards beendet und muss dafür erneut gestartet werden. Ohne Dashboard
 (zum Beispiel `dashboard:=false`) erfolgt keine automatische Kalibrierung. Der ROS-Service
 `calibrate_camera` kann die Kalibrierung ausdrücklich erneut anfordern.
+Der Kalibrierstatus wird im Dashboard separat angezeigt. Die Würfelerkennung meldet
+`BEREIT`, solange ein aktueller Bereitschafts-Heartbeat vorliegt und die letzte
+Bildverarbeitung erfolgreich war; Kamerafehler, Inferencefehler oder ein veralteter
+Heartbeat erscheinen als nicht bereit.
 
 Die Koordinaten der Farbfelder sind in Millimetern im `base_link` angegeben und werden
 intern in Meter umgerechnet. Die RGB-Werte sind am Kamerabild gemessene Referenzwerte.
