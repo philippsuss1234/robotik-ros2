@@ -208,8 +208,8 @@ def run(dashboard):
                 assert not targets, "Calibration ran before a dashboard/startup request"
                 startup_dashboard.begin_startup_calibration()
                 wait(lambda: startup_dashboard.process_text.startswith(
-                    "Kamerakalibrierung gestartet:"
-                ))
+                    "Kalibrierung angefordert;"
+                ) or startup_dashboard.process_text == "Kamerakalibrierung abgeschlossen.")
             wait(
                 lambda: any("Abgeschlossen (affin)" in status for status in calibration_status),
                 timeout=15,
@@ -218,6 +218,9 @@ def run(dashboard):
             if startup_dashboard is not None:
                 assert startup_dashboard.calibration_text.startswith("Abgeschlossen (affin)")
                 assert startup_dashboard.is_vision_ready()
+                assert "warte auf alle fünf RGB-Farbmarkierungen" not in (
+                    startup_dashboard.process_text
+                )
             assert images[-1].width == 320 and images[-1].height == 240
             assert images[-1].encoding == "bgr8"
             source_stamps = {(m.header.stamp.sec, m.header.stamp.nanosec) for m in images}

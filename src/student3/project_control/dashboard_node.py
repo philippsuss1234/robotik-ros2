@@ -87,7 +87,11 @@ class DashboardNode(Node):
             return
 
         if result.success:
-            self.process_text = f'Kamerakalibrierung gestartet: {result.message}'
+            self.process_text = (
+                'Kamerakalibrierung abgeschlossen.'
+                if self.calibration_text.startswith('Abgeschlossen (')
+                else 'Kalibrierung angefordert; warte auf Kalibrierstatus.'
+            )
             self.get_logger().info(self.process_text)
         else:
             self.process_text = f'Kamerakalibrierung abgelehnt: {result.message}'
@@ -104,6 +108,11 @@ class DashboardNode(Node):
 
     def calibration_status_callback(self, msg):
         self.calibration_text = msg.data
+        if (
+            msg.data.startswith('Abgeschlossen (')
+            and self.process_text.startswith('Kalibrierung angefordert;')
+        ):
+            self.process_text = 'Kamerakalibrierung abgeschlossen.'
 
     def stop_confirmed_callback(self, msg):
         self.stop_confirmed = msg.data
