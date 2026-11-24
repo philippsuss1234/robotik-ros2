@@ -11,11 +11,16 @@ from launch_ros.substitutions import FindPackageShare
 
 def launch_components(context):
     hardware_enabled = LaunchConfiguration("enable_hardware").perform(context) == "true"
+    gripper_enabled = LaunchConfiguration("enable_gripper").perform(context) == "true"
     robot_ip = LaunchConfiguration("robot_ip").perform(context).strip()
     if hardware_enabled and not robot_ip:
         raise RuntimeError(
             "robot_ip is required when enable_hardware:=true; "
             "set the UR5e controller address explicitly."
+        )
+    if gripper_enabled and not hardware_enabled:
+        raise RuntimeError(
+            "enable_hardware:=true is required when enable_gripper:=true."
         )
 
     actions = []
@@ -48,6 +53,23 @@ def launch_components(context):
                 }.items(),
             ),
         ])
+    if gripper_enabled:
+        actions.append(
+            Node(
+                package="project_hardware",
+                executable="robotiq_2f85_urcap_server",
+                namespace="hardware",
+                output="screen",
+                parameters=[{
+                    "hardware_enabled": True,
+                    "gripper_enabled": True,
+                    "robot_ip": robot_ip,
+                }],
+                remappings=[
+                    ("gripper/set_state", LaunchConfiguration("gripper_action_name")),
+                ],
+            )
+        )
 
     actions.append(
         Node(
@@ -92,6 +114,20 @@ def generate_launch_description():
             default_value="false",
             choices=["true", "false"],
             description="Start the real UR driver and MoveIt stack.",
+        ),
+        DeclareLaunchArgument(
+            "enable_gripper",
+            default_value="false",
+            choices=["true", "false"],
+            description="Start the Robotiq 2F-85 URCap action server.",
+        ),
+        DeclareLaunchArgument(
+            "gripper_action_name",
+            default_value="gripper/set_state",
+            description=(
+                "Action name for the physical gripper. Relative names resolve "
+                "inside /hardware; absolute names can target another namespace."
+            ),
         ),
         DeclareLaunchArgument(
             "enable_motion",

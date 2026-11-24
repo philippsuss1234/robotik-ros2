@@ -84,7 +84,13 @@ Die feste Beispielpose ist keine Pixel-zu-Roboter-Kalibrierung.
 `MoveToPose`: Zielpose mit Frame, `detection_id`, `velocity_scaling` in (0, 1] und `mock_mode`.
 Student 4 bestimmt anhand der Pose einen zulässigen Pfad und übernimmt die Ausführung.
 Die Testwerte für Ablage und Home sind Platzhalter und werden nicht an echte Hardware gesendet.
-`SetGripper`: `OPEN=0`, `CLOSE=1`, `mock_mode`. Die konkrete Greiferhardware wird separat festgelegt.
+`SetGripper`: `OPEN=0`, `CLOSE=1`, `force_fraction` in `[0,1]` und `mock_mode`.
+Für den Robotiq 2F-85 gibt es einen optionalen Hardware-Action-Server, der über das
+Robotiq-URCap-TCP-Protokoll (Port 63352) mit der Steuerung kommuniziert. Er nimmt nur
+`mock_mode=false` an und aktiviert den Greifer nicht selbst. Die Demos behalten weiterhin
+ihren Mock-Greifer; `control_mock_bridge` verwendet standardmäßig weiterhin
+`mock_mode=true`. Für eine spätere reale Einbindung kann der Parameter ausdrücklich auf
+`false` gesetzt und der Action-Name auf den Hardware-Server remappt werden.
 
 Beide Actions liefern Fortschritt von 0 bis 1 und eine lesbare Phase.
 Erfolg erfordert den Action-Status `SUCCEEDED`, `success=true` und `error_code=OK`.

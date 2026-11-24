@@ -2,7 +2,7 @@
 <package format="3">
   <name>project_hardware</name>
   <version>0.1.0</version>
-  <description>Isolated, gated UR5e motion adapter; no team launch integration.</description>
+  <description>Isolated UR5e motion and optional Robotiq 2F-85 URCap adapters.</description>
   <maintainer email="246079605+philippsuss1234@users.noreply.github.com">Robotikprojekt Team</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_python</buildtool_depend>

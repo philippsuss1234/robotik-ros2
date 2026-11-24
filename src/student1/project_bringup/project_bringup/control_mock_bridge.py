@@ -17,6 +17,7 @@ class ControlMockBridge(Node):
         self.stop_requested = False
         self.gripper = ActionClient(self, SetGripper, 'gripper/set_state')
         self.declare_parameter('close_force_fraction', 0.15)
+        self.declare_parameter('mock_mode', True)
         self.gripper_pub = self.create_publisher(String, 'gripper_status', 10)
         self.stopped_pub = self.create_publisher(Bool, 'gripper_stopped', 10)
         self.create_subscription(String, 'gripper_command', self.on_gripper, 10)
@@ -42,7 +43,7 @@ class ControlMockBridge(Node):
             return
 
         goal = SetGripper.Goal()
-        goal.mock_mode = True
+        goal.mock_mode = bool(self.get_parameter('mock_mode').value)
         goal.command = goal.OPEN if message.data == 'OPEN' else goal.CLOSE
         goal.force_fraction = (
             0.0 if message.data == 'OPEN'

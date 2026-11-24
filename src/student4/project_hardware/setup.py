@@ -17,11 +17,12 @@ setup(
     zip_safe=True,
     maintainer='Robotikprojekt Team',
     maintainer_email='246079605+philippsuss1234@users.noreply.github.com',
-    description='Isolated, gated UR5e motion adapter.',
+    description='Isolated UR5e motion and optional Robotiq 2F-85 URCap adapters.',
     license='TODO',
     entry_points={
         'console_scripts': [
             'ur5e_motion_server = project_hardware.ur5e_motion_server:main',
+            'robotiq_2f85_urcap_server = project_hardware.robotiq_2f85_urcap_server:main',
         ],
     },
 )

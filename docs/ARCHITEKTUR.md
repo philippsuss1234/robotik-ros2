@@ -88,7 +88,8 @@ ros2 launch project_motion ur5e_moveit_mock.launch.py
 `MoveToPose`. Er wird von keinem Team-Launch gestartet und kommuniziert nur über den
 Action-Vertrag aus `project_interfaces`. Der Aktionsname lautet
 `/hardware/motion/move_to_pose`; die bestehende Steuerung ist noch nicht darauf remappt.
-Greiferaktionen sind nicht implementiert.
+Der Greifer-Action-Server ist ebenso getrennt und wird nur über `enable_gripper:=true`
+gestartet.
 
 Der sichere Offline-Start:
 
@@ -107,10 +108,35 @@ validiert. Die Freigaben dürfen erst nach gemeinsamer Prüfung des realen Aufba
 werden. Der offizielle Treiber erfordert außerdem das External-Control-URCap und einen
 passenden Remote-Control-/Controller-Aufbau auf dem Teach-Pendant.
 
-Der Robotiq-2F-85-URCap-Adapter bleibt offen, bis URCap-Version und unterstützter
-Befehlspfad bekannt sind. Der direkte `urscript_interface/script_command`-Weg wird nicht
-verwendet: Der UR-Treiber dokumentiert, dass dadurch das laufende External-Control-Programm
-stoppt.
+Der optionale Action-Server `robotiq_2f85_urcap_server`
+verwendet jetzt den URCap-TCP-Endpunkt auf Port 63352 und den bestehenden
+`project_interfaces/SetGripper`-Vertrag. Er ist in `ur5e_hardware.launch.py` nur mit
+`enable_hardware:=true enable_gripper:=true` aktiv; beide Argumente sind standardmäßig aus.
+Der Treiber aus dem verlinkten `robotiq-ros`-Repository arbeitet stattdessen als
+`ros2_control`-Treiber über Modbus RTU und ist ein separater Hardwarepfad.
+Die Mock-Demos behalten ihren simulierten Greifer. Der Adapter aktiviert den Greifer nicht
+selbst und setzt einen bereits aktiven Robotiq-Greifer sowie ein laufendes URCap-Programm
+voraus. Die angegebene PolyScope-/Controller-Version ist noch nicht mit dem installierten
+Robotiq-URCap am Roboter validiert; dessen genaue Version muss vor einem Hardwaretest
+festgehalten werden.
+
+Der optionale Hardwarestart (nicht für Demos; reale Hardware) lautet:
+
+```bash
+ros2 launch project_hardware ur5e_hardware.launch.py \
+  enable_hardware:=true enable_gripper:=true robot_ip:=192.0.2.1
+```
+
+`192.0.2.1` ist eine Dokumentationsadresse und muss durch die Controller-IP ersetzt werden.
+Der Action-Server liegt dann unter `/hardware/gripper/set_state` (oder unter dem
+Namen aus `gripper_action_name`). Der Robotiq muss bereits am Teach-Pendant aktiviert
+sein; der URCap-Befehlspfad benötigt ein laufendes URCap-Programm. Die Softwareangaben
+für den UR5e sind Baseline 12.12.718, PolyScope 74.20.309, Controller 71.7.49,
+Firmware 43.10.113 und Platform 0.1.1. Die URCap-Version selbst ist noch nicht
+bekannt und die Kombination ist nicht am Gerät getestet.
+
+Der direkte `urscript_interface/script_command`-Weg wird nicht verwendet: Der UR-Treiber
+dokumentiert, dass dadurch das laufende External-Control-Programm stoppt.
 
 ## Nächster Ausbau für den echten Roboter
 
