@@ -1,10 +1,12 @@
 import cv2
 import numpy as np
 import pytest
+from sensor_msgs.msg import Image
 
 from project_motion.calibration import (
     calculate_homography,
     detect_color_markers,
+    image_to_bgr,
     transform_pixel,
 )
 
@@ -33,6 +35,31 @@ def calibration_image(with_lila=True):
         bgr = tuple(int(value) for value in cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0])
         cv2.circle(image, (x, y), 10, bgr, thickness=-1)
     return image
+
+
+@pytest.mark.parametrize(
+    ("encoding", "row_one", "row_two"),
+    [
+        ("rgb8", [10, 20, 30, 40, 50, 60], [70, 80, 90, 100, 110, 120]),
+        ("bgr8", [30, 20, 10, 60, 50, 40], [90, 80, 70, 120, 110, 100]),
+    ],
+)
+def test_image_to_bgr_handles_row_padding_and_channel_order(
+    encoding, row_one, row_two
+):
+    image = Image()
+    image.width = 2
+    image.height = 2
+    image.encoding = encoding
+    image.step = 8
+    image.data = bytes(row_one + [0, 0] + row_two + [0, 0])
+
+    frame = image_to_bgr(image)
+
+    assert frame.tolist() == [
+        [[30, 20, 10], [60, 50, 40]],
+        [[90, 80, 70], [120, 110, 100]],
+    ]
 
 
 def test_detects_four_color_markers_and_maps_them_to_robot_points():

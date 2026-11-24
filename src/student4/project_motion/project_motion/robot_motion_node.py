@@ -121,7 +121,7 @@ class RobotMotionNode(Node):
 
         goal = MoveToPose.Goal()
         goal.mock_mode = bool(self.get_parameter('mock_mode').value)
-        goal.velocity_scaling = 0.2
+        goal.velocity_scaling = 0.1
         goal.target.header.frame_id = str(self.get_parameter('robot_frame_id').value)
         if self.selected_target is not None:
             goal.detection_id = self.selected_target.detection_id

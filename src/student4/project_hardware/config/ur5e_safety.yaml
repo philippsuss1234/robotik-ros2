@@ -1,0 +1,23 @@
+/hardware/ur5e_motion_server:
+  ros__parameters:
+    hardware_enabled: false
+    motion_enabled: false
+    safety_setup_confirmed: false
+    planning_scene_confirmed: false
+    robot_frame_id: base_link
+    planning_group: ur_manipulator
+    end_effector_link: tool0
+    workspace_bounds: []
+    max_velocity_scaling: 0.1
+    acceleration_scaling: 0.05
+    position_tolerance_m: 0.005
+    orientation_tolerance_rad: 0.05
+    planning_time_sec: 5.0
+    home_joint_names:
+      - shoulder_pan_joint
+      - shoulder_lift_joint
+      - elbow_joint
+      - wrist_1_joint
+      - wrist_2_joint
+      - wrist_3_joint
+    home_joint_tolerance_rad: 0.05

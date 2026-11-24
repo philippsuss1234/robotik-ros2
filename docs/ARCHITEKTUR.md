@@ -82,6 +82,36 @@ source install/setup.bash
 ros2 launch project_motion ur5e_moveit_mock.launch.py
 ```
 
+## Isolierter UR5e-Hardwareadapter
+
+`src/student4/project_hardware/` enthält einen getrennten Bewegungs-Action-Server für
+`MoveToPose`. Er wird von keinem Team-Launch gestartet und kommuniziert nur über den
+Action-Vertrag aus `project_interfaces`. Der Aktionsname lautet
+`/hardware/motion/move_to_pose`; die bestehende Steuerung ist noch nicht darauf remappt.
+Greiferaktionen sind nicht implementiert.
+
+Der sichere Offline-Start:
+
+```bash
+ros2 launch project_hardware ur5e_hardware.launch.py
+```
+
+Verbindung zum realen Treiber und Bewegungsfreigabe sind standardmäßig aus. Selbst bei
+gestartetem Treiber werden Ziele abgelehnt, bis Hardware-, Bewegungs-, Sicherheits- und
+Kollisionsmodellfreigabe explizit aktiviert sind und gemessene `workspace_bounds` in
+`config/ur5e_safety.yaml` gesetzt sind. Die Geschwindigkeitsskalierung ist auf höchstens
+10 %, die Beschleunigungsskalierung weiterhin auf höchstens 5 % begrenzt.
+Das sind Software-Sperren, kein Sicherheits- oder Not-Halt-System. UR5e, TCP/Greifer,
+Arbeitsraum, Kollisionsgeometrie, Controller und Stop-Verhalten sind noch nicht am Aufbau
+validiert. Die Freigaben dürfen erst nach gemeinsamer Prüfung des realen Aufbaus geändert
+werden. Der offizielle Treiber erfordert außerdem das External-Control-URCap und einen
+passenden Remote-Control-/Controller-Aufbau auf dem Teach-Pendant.
+
+Der Robotiq-2F-85-URCap-Adapter bleibt offen, bis URCap-Version und unterstützter
+Befehlspfad bekannt sind. Der direkte `urscript_interface/script_command`-Weg wird nicht
+verwendet: Der UR-Treiber dokumentiert, dass dadurch das laufende External-Control-Programm
+stoppt.
+
 ## Nächster Ausbau für den echten Roboter
 
 Kamera → Erkennung → kalibrierte Positionsberechnung → Ablaufsteuerung → echte Bewegung und Greifer.
