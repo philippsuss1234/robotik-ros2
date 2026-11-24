@@ -66,9 +66,10 @@ zur aktuellen Bildgröße passt; andernfalls verwendet der Mock die Hälfte von 
 Reale Frames: Kamera `camera_optical_frame` (x rechts, y nach unten, z vorwärts), Roboterframe vorläufig `base_link`.
 Student 4 prüft diese Namen anhand des tatsächlichen UR-Treibers und liefert die kalibrierte TF-Beziehung.
 `base` und `base_link` dürfen beim UR nicht stillschweigend als gleich behandelt werden.
-Der PC-Launch berechnet eine planare Homographie aus vier farbigen Plattenmarkierungen mit
-bekannten `base_link`-Koordinaten. Prüfung am realen Aufbau, Kameraverzeichnung, Kamerahalterung
-und TCP-Definition bleiben offen.
+Der PC-Launch berechnet eine affine planare Abbildung aus fünf RGB-Plattenmarkierungen mit
+bekannten `base_link`-Koordinaten. Perspektivische Abbildung und Linsenverzeichnung werden
+damit nicht kompensiert; Prüfung am realen Aufbau, Kamerahalterung und TCP-Definition bleiben
+offen.
 
 Im Beispiel werden ausschließlich `camera_mock_optical_frame` und `mock_base_link` verwendet.
 Die feste Beispielpose ist keine Pixel-zu-Roboter-Kalibrierung.

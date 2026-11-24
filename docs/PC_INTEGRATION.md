@@ -60,8 +60,8 @@ Optional zeigt dieser automatisierte Test das Dashboard und schließt es danach 
 
     bash scripts/test_pc.sh --dashboard
 
-Der Test erzeugt ein temporäres weißes Bild mit synthetischen Farbmarkierungen, lädt das
-echte Team-Modell und prüft dessen Inference und ROS-Ausgaben sowie die Vierpunktkalibrierung.
+Der Test erzeugt ein temporäres weißes Bild mit synthetischen RGB-Farbmarkierungen, lädt das
+echte Team-Modell und prüft dessen Inference und ROS-Ausgaben sowie die affine Fünfpunktkalibrierung.
 Für positive Erkennungen ersetzt er anschließend die
 Inference-Antwort ausschließlich innerhalb des Testprozesses durch kontrollierte Ergebnisse.
 Damit werden Bild-/Nachrichtenumwandlung und Ablauf geprüft, keine Erkennungsgenauigkeit.
@@ -111,13 +111,12 @@ Wichtige Argumente:
 | show_image | false | OpenCV-Vorschau; benötigt grafische Sitzung |
 | dashboard | false im Launch, true im Startskript | Tk-Oberfläche |
 | detector | true | false nur für externe Testdaten; kein Ersatz für die Erkennung |
-| workspace_x_min/max, workspace_y_min/max | 0.20/0.60, -0.30/0.30 | Sichere Grenzen der Target-Ausgabe in Metern; vor realer Nutzung festlegen |
+| workspace_x_min/max, workspace_y_min/max | -0.060/0.265, 0.200/0.660 | Grenzen der Target-Ausgabe in Metern; vor realer Nutzung festlegen |
 | work_surface_z | -0.095 | Höhe der Arbeitsfläche im `base_link`, Meter |
 | grasp_height | 0.02 | Greifpose über der Arbeitsfläche, Meter |
-| marker_<farbe>_x/y | Werte siehe Tabelle unten | Gemessene X/Y-Koordinaten der jeweiligen Markierung im Roboterframe, Meter |
-| marker_*_hue | grün 60, pink 165, rot 0, lila 130 | OpenCV-Hue-Zentrum je Markierungsfarbe (0–179) |
-| marker_hue_tolerance | 6 | Hue-Abweichung für die Farberkennung |
-| marker_min_saturation/value | 70/40 | HSV-Mindestwerte für Farbsättigung/Helligkeit |
+| marker_<farbe>_x_mm/y_mm | Werte siehe Tabelle unten | Gemessene X/Y-Koordinaten der Markierung im Roboterframe, Millimeter |
+| marker_<farbe>_r/g/b | Werte siehe Tabelle unten | Gemessener RGB-Wert der jeweiligen Farbfläche (0–255) |
+| marker_rgb_tolerance | 10 | Zulässige Abweichung je RGB-Kanal |
 | marker_min_area_px | 25 | Mindestfläche einer Farbkomponente im Bild |
 
 ## Tatsächliche Schnittstellen dieses Aufbaus
@@ -128,7 +127,7 @@ Alle Namen sind hier mit /pc_demo präfigiert.
 |---|---|---|
 | camera/image_raw | sensor_msgs/msg/Image | bgr8-Kamerabild bzw. wiedergegebenes Bild; Sensor-Data-QoS |
 | vision/detections | vision_msgs/msg/Detection2DArray | Pixelboxen für den Kalibrier-Node |
-| camera/camera_info | sensor_msgs/msg/CameraInfo | Kamerainformation; wird für die planare Vierpunktabbildung nicht verwendet |
+| camera/camera_info | sensor_msgs/msg/CameraInfo | Kamerainformation; wird für die planare affine Fünfpunktabbildung nicht verwendet |
 | pick_targets | project_interfaces/msg/PickTargetArray | Typisierte Greifziele für die Zustandsmaschine |
 | system_state | std_msgs/msg/String | Zustand für Dashboard |
 | error_status | std_msgs/msg/String | Fehlercode/-beschreibung |
@@ -141,45 +140,50 @@ Das aktuelle Modell enthält die Klasse Cube (ID 0); Klassennamen stammen aus de
 gültigen Score und behält dessen Präzision bei.
 
 Beim Start des Dashboards fordert der Dashboard-Node genau eine Kalibrierung an. Der
-Kalibrier-Node sucht daraufhin im Kamerabild automatisch die grünen, pinken, roten und
-lila Markierungen. Sobald alle vier sichtbar sind, berechnet er daraus eine planare
-Pixel-zu-Roboter-Homographie. Bis dahin veröffentlicht er keine Greifziele. Nach erfolgreicher
+Kalibrier-Node sucht daraufhin im Kamerabild automatisch die roten, grünen, blauen,
+türkisen und gelben Farbfelder. Für jedes Feld wird eine RGB-Box mit ±10 je Kanal
+verwendet. Sobald alle fünf sichtbar sind, berechnet er daraus eine affine planare
+Pixel-zu-Roboter-Abbildung mit allen fünf Korrespondenzen. Bis dahin veröffentlicht er keine Greifziele. Nach erfolgreicher
 Kalibrierung wird sie nicht bei weiteren Bildern neu berechnet. Ein Neustart des Dashboards
 fordert eine neue Kalibrierung an; beim gemeinsamen PC-Launch wird das Gesamtsystem beim
 Schließen des Dashboards beendet und muss dafür erneut gestartet werden. Ohne Dashboard
 (zum Beispiel `dashboard:=false`) erfolgt keine automatische Kalibrierung. Der ROS-Service
 `calibrate_camera` kann die Kalibrierung ausdrücklich erneut anfordern.
 
-Die Standardkoordinaten der Markierungen sind in Metern im `base_link`; vor dem realen
-Betrieb müssen sie durch die am Roboter gemessenen Koordinaten der tatsächlichen Platte
-ersetzt werden. Sie lassen sich über `marker_<farbe>_x` und `marker_<farbe>_y` setzen:
+Die Koordinaten der Farbfelder sind in Millimetern im `base_link` angegeben und werden
+intern in Meter umgerechnet. Die RGB-Werte sind am Kamerabild gemessene Referenzwerte.
+Koordinaten und RGB-Werte lassen sich über `marker_<farbe>_x_mm`,
+`marker_<farbe>_y_mm` und `marker_<farbe>_r/g/b` setzen:
 
-| Markierung | X | Y |
-|---|---:|---:|
-| grün | -0.03969 | 0.62510 |
-| pink | 0.10741 | 0.52075 |
-| rot | -0.03770 | 0.41643 |
-| lila | 0.25618 | 0.41778 |
+| Farbfeld | X (mm) | Y (mm) | RGB |
+|---|---:|---:|---|
+| rot | -3.2 | 631 | (150, 65, 50) |
+| grün | 36 | 631 | (100, 140, 80) |
+| blau | 76.3 | 631 | (50, 65, 130) |
+| türkis | -51 | 404 | (55, 110, 150) |
+| gelb | 199.2 | 631 | (180, 180, 80) |
 
 Die Arbeitsfläche liegt im `base_link` bei `Z = -0.095 m` (−95 mm). PickTargets erhalten
 standardmäßig `Z = work_surface_z + grasp_height = -0.075 m`, also 20 mm über der Fläche.
 Beide Werte sind über die Launch-Argumente `work_surface_z` und `grasp_height` in Metern
 anpassbar.
 
-Die Farbdetektion verwendet OpenCV-Hue-Zentren grün=60, pink=165, rot=0 und lila=130
-(Hue-Skala 0–179). Bei abweichender Beleuchtung können `marker_*_hue`,
-`marker_hue_tolerance`, `marker_min_saturation`, `marker_min_value` und
-`marker_min_area_px` als ROS-Parameter angepasst werden.
+Für jede Farbkomponente müssen alle drei RGB-Kanäle innerhalb des jeweiligen
+Referenzwerts ± `marker_rgb_tolerance` liegen. Bei abweichender Beleuchtung können die
+RGB-Referenzwerte, die Toleranz und `marker_min_area_px` als Launch-Argumente angepasst
+werden; für Änderungen muss der Kalibrierknoten neu gestartet werden.
 Nach erfolgreicher Kalibrierung gibt der Node die 3×3-Matrix für Pixel → `base_link`
 im Log aus. Sie bildet Punkte auf der kalibrierten Arbeitsebene auf X/Y in Metern ab;
 sie ist keine allgemeine 3D-Kamerakalibrierung und kompensiert keine Linsenverzeichnung.
 
-Die Homographie gilt nur für die Ebene der Platte; Objekte müssen auf derselben Ebene liegen.
-Sie ersetzt keine intrinsische Kamerakalibrierung und kompensiert keine Linsenverzeichnung.
-Die Arbeitsraumprüfung bleibt aktiv. Ihre PC-Standardgrenzen umfassen die oben angegebenen
-Plattenkoordinaten nicht; vor einer Ausgabe von Targets müssen passende, vom Betreiber
-festgelegte sichere Grenzen über `workspace_x_min/max` und `workspace_y_min/max` gesetzt
-werden. Der PC-Launch verwendet `base_link` als Frame, Bewegung und Greifer bleiben simuliert.
+Die affine Abbildung gilt nur für die Ebene der Platte; Objekte müssen auf derselben Ebene
+liegen. Sie bildet Translation, Drehung, Skalierung und Scherung ab, aber keine perspektivische
+Abbildung oder Linsenverzeichnung. Sie ist daher nur für eine passende Kameraperspektive
+geeignet und ersetzt keine intrinsische Kamerakalibrierung. Die Fit-Abweichung an jedem der
+fünf Referenzpunkte wird im Kalibrier-Log ausgegeben.
+Die Arbeitsraumprüfung bleibt aktiv. Vor realer Nutzung müssen die Arbeitsraumgrenzen vom
+Betreiber festgelegt und geprüft werden. Der PC-Launch verwendet `base_link` als Frame,
+Bewegung und Greifer bleiben simuliert.
 Der simulierte Ready-Heartbeat besagt nur, dass das Simulationsprogramm läuft.
 
 ## Ursprüngliche Pi-Checkliste und noch offene Prüfungen

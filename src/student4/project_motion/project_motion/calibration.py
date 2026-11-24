@@ -1,4 +1,4 @@
-"""Image and geometry helpers for four-color camera calibration."""
+"""Image and geometry helpers for RGB-marker camera calibration."""
 
 import cv2
 import numpy as np
@@ -22,54 +22,53 @@ def image_to_bgr(image):
     return frame.copy()
 
 
-def detect_color_markers(
-    frame,
-    hue_centers,
-    hue_tolerance,
-    min_saturation,
-    min_value,
-    min_area,
-):
-    """Return the largest sufficiently large color component center per marker."""
+def validate_rgb_colors(rgb_colors, rgb_tolerance):
+    if not 0 <= rgb_tolerance <= 255:
+        raise ValueError("RGB-Toleranz muss zwischen 0 und 255 liegen.")
+
+    color_ranges = {}
+    for name, color in rgb_colors.items():
+        values = np.asarray(color, dtype=np.float64)
+        if (
+            values.shape != (3,)
+            or not np.isfinite(values).all()
+            or not np.equal(values, np.floor(values)).all()
+            or not np.all((0 <= values) & (values <= 255))
+        ):
+            raise ValueError(f"RGB-Werte für {name} müssen ganze Zahlen von 0 bis 255 sein.")
+        lower = np.maximum(values - rgb_tolerance, 0)
+        upper = np.minimum(values + rgb_tolerance, 255)
+        color_ranges[name] = (lower, upper)
+
+    names = tuple(color_ranges)
+    for index, name in enumerate(names):
+        lower, upper = color_ranges[name]
+        for other_name in names[index + 1:]:
+            other_lower, other_upper = color_ranges[other_name]
+            if np.all(np.maximum(lower, other_lower) <= np.minimum(upper, other_upper)):
+                raise ValueError(
+                    f"RGB-Toleranzbereiche für {name} und {other_name} überschneiden sich."
+                )
+
+
+def detect_color_markers(frame, rgb_colors, rgb_tolerance, min_area):
+    """Return the largest sufficiently large RGB component center per marker."""
     if frame.ndim != 3 or frame.shape[2] != 3:
         raise ValueError("Kalibrierbild muss ein dreikanaliges BGR-Bild sein.")
-    if not 0 <= hue_tolerance <= 90:
-        raise ValueError("Hue-Toleranz muss zwischen 0 und 90 liegen.")
-    if not 0 <= min_saturation <= 255 or not 0 <= min_value <= 255:
-        raise ValueError("Sättigungs- und Helligkeitsschwellen müssen zwischen 0 und 255 liegen.")
     if min_area < 1:
         raise ValueError("Mindestfläche der Markierungen muss positiv sein.")
+    validate_rgb_colors(rgb_colors, rgb_tolerance)
 
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    saturation_value_mask = cv2.inRange(
-        hsv,
-        np.array([0, min_saturation, min_value], dtype=np.uint8),
-        np.array([179, 255, 255], dtype=np.uint8),
-    )
+    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
     centers = {}
     max_area = frame.shape[0] * frame.shape[1] * 0.1
 
-    for name, hue_center in hue_centers.items():
-        if not 0 <= hue_center <= 179:
-            raise ValueError(f"HSV-Farbton für {name} muss zwischen 0 und 179 liegen.")
-        lower = hue_center - hue_tolerance
-        upper = hue_center + hue_tolerance
-        hue_mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
-        if lower < 0:
-            hue_mask = cv2.bitwise_or(
-                cv2.inRange(hsv, (0, 0, 0), (upper, 255, 255)),
-                cv2.inRange(hsv, (180 + lower, 0, 0), (179, 255, 255)),
-            )
-        elif upper > 179:
-            hue_mask = cv2.bitwise_or(
-                cv2.inRange(hsv, (lower, 0, 0), (179, 255, 255)),
-                cv2.inRange(hsv, (0, 0, 0), (upper - 180, 255, 255)),
-            )
-        else:
-            hue_mask = cv2.inRange(hsv, (lower, 0, 0), (upper, 255, 255))
-
-        mask = cv2.bitwise_and(hue_mask, saturation_value_mask)
+    for name, color in rgb_colors.items():
+        sample = np.asarray(color, dtype=np.int16)
+        lower = np.maximum(sample - rgb_tolerance, 0).astype(np.uint8)
+        upper = np.minimum(sample + rgb_tolerance, 255).astype(np.uint8)
+        mask = cv2.inRange(rgb_frame, lower, upper)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
         count, _, stats, component_centers = cv2.connectedComponentsWithStats(mask, 8)
         candidates = [
@@ -83,29 +82,57 @@ def detect_color_markers(
     return centers
 
 
-def calculate_homography(marker_centers, robot_points):
-    """Map named image marker centers to matching robot-plane coordinates."""
+def calculate_affine_transform(marker_centers, robot_points):
+    """Fit an affine pixel-to-robot transform from named point correspondences."""
     names = tuple(robot_points)
-    if len(names) != 4 or any(name not in marker_centers for name in names):
-        raise ValueError("Für die Kalibrierung werden vier erkannte Markierungen benötigt.")
+    if len(names) < 3:
+        raise ValueError(
+            "Für eine affine Kalibrierung werden mindestens drei Punkte benötigt."
+        )
+    missing = [name for name in names if name not in marker_centers]
+    if missing:
+        raise ValueError(
+            f"Nicht alle Referenzmarkierungen wurden erkannt: {', '.join(missing)}."
+        )
 
     image_points = np.asarray([marker_centers[name] for name in names], dtype=np.float32)
     robot_points_array = np.asarray([robot_points[name] for name in names], dtype=np.float32)
-    if not np.isfinite(image_points).all() or not np.isfinite(robot_points_array).all():
+    if (
+        image_points.shape != (len(names), 2)
+        or robot_points_array.shape != (len(names), 2)
+        or not np.isfinite(image_points).all()
+        or not np.isfinite(robot_points_array).all()
+    ):
         raise ValueError("Kalibrierpunkte müssen endlich sein.")
     if (np.linalg.matrix_rank(image_points - image_points.mean(axis=0)) < 2
             or np.linalg.matrix_rank(robot_points_array - robot_points_array.mean(axis=0)) < 2):
-        raise ValueError("Die vier Kalibrierpunkte dürfen nicht auf einer Geraden liegen.")
+        raise ValueError("Die Kalibrierpunkte dürfen nicht auf einer Geraden liegen.")
 
-    homography = cv2.getPerspectiveTransform(image_points, robot_points_array)
-    if not np.isfinite(homography).all() or abs(float(np.linalg.det(homography))) < 1e-12:
-        raise ValueError("Aus den Kalibrierpunkten konnte keine gültige Abbildung berechnet werden.")
-    return homography
+    design_matrix = np.column_stack((
+        image_points,
+        np.ones(len(image_points), dtype=np.float32),
+    ))
+    coefficients, _, rank, _ = np.linalg.lstsq(
+        design_matrix,
+        robot_points_array,
+        rcond=None,
+    )
+    if rank < 3 or not np.isfinite(coefficients).all():
+        raise ValueError("Aus den Kalibrierpunkten konnte keine affine Abbildung berechnet werden.")
+
+    affine_transform = np.array([
+        [coefficients[0, 0], coefficients[1, 0], coefficients[2, 0]],
+        [coefficients[0, 1], coefficients[1, 1], coefficients[2, 1]],
+        [0.0, 0.0, 1.0],
+    ])
+    if abs(float(np.linalg.det(affine_transform))) < 1e-12:
+        raise ValueError("Die affine Abbildung ist nicht invertierbar.")
+    return affine_transform
 
 
-def transform_pixel(homography, pixel_x, pixel_y):
-    """Apply a pixel-to-robot homography; return None for an invalid projection."""
-    point = homography @ np.asarray([pixel_x, pixel_y, 1.0], dtype=np.float64)
+def transform_pixel(transform, pixel_x, pixel_y):
+    """Apply a homogeneous pixel-to-robot transform."""
+    point = transform @ np.asarray([pixel_x, pixel_y, 1.0], dtype=np.float64)
     if not np.isfinite(point).all() or abs(float(point[2])) < 1e-12:
         return None
     robot_x, robot_y = point[:2] / point[2]

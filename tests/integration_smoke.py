@@ -124,13 +124,29 @@ def verify_team_pc_typed_flow():
             image.encoding = 'rgb8'
             image.step = 640 * 3
             frame = np.zeros((image.height, image.width, 3), dtype=np.uint8)
-            marker_hues = {'green': 60, 'pink': 165, 'red': 0, 'lila': 130}
-            marker_positions = {'green': (160, 120), 'pink': (480, 120),
-                                'red': (160, 360), 'lila': (480, 360)}
-            for name, hue in marker_hues.items():
-                hsv = np.uint8([[[hue, 255, 255]]])
-                color = tuple(int(value) for value in cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB)[0, 0])
-                cv2.circle(frame, marker_positions[name], 10, color, thickness=-1)
+            marker_rgb = {
+                'red': (150, 65, 50),
+                'green': (100, 140, 80),
+                'blue': (50, 65, 130),
+                'turquoise': (55, 110, 150),
+                'yellow': (180, 180, 80),
+            }
+            robot_points_m = {
+                'red': (-0.0032, 0.631),
+                'green': (0.036, 0.631),
+                'blue': (0.0763, 0.631),
+                'turquoise': (-0.051, 0.404),
+                'yellow': (0.1992, 0.631),
+            }
+            marker_positions = {
+                name: (
+                    round(300 + point[0] * 1000),
+                    round(350 - point[1] * 300),
+                )
+                for name, point in robot_points_m.items()
+            }
+            for name, rgb in marker_rgb.items():
+                cv2.circle(frame, marker_positions[name], 10, rgb, thickness=-1)
             image.data = frame.tobytes()
             image.header.frame_id = 'camera_optical_frame'
 

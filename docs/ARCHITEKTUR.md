@@ -23,8 +23,8 @@ String-Schnittstelle wird dafür nicht verwendet.
 | Bedienung → Zustandsmaschine | `/pc_demo/start_cycle`, `/pc_demo/stop_cycle`, `/pc_demo/reset_cycle` | `std_srvs/srv/Trigger` |
 
 Frames, Zeitstempel und QoS: [PC_INTEGRATION.md](PC_INTEGRATION.md).
-Beim PC-Launch fordert das Dashboard einmal beim Start eine planare Vierpunkt-Homographie
-aus den farbigen Markierungen der Kalibrierplatte an; weitere Kamerabilder lösen keine
+Beim PC-Launch fordert das Dashboard einmal beim Start eine planare affine
+Fünfpunktabbildung aus den RGB-Farbmarkierungen der Kalibrierplatte an; weitere Kamerabilder lösen keine
 Neukalibrierung aus. Intrinsische Kameraparameter, TCP und echte Greifposen sind damit
 weiterhin nicht kalibriert.
 Der simulierte Ready-Heartbeat bestätigt nur das laufende Simulationsprogramm.
@@ -116,7 +116,7 @@ stoppt.
 
 Kamera → Erkennung → kalibrierte Positionsberechnung → Ablaufsteuerung → echte Bewegung und Greifer.
 
-Offen sind insbesondere die Prüfung der Vierpunktkalibrierung am realen Aufbau, Roboterframe
+Offen sind insbesondere die Prüfung der Fünfpunktkalibrierung am realen Aufbau, Roboterframe
 und TCP, validierte Greifposen,
 Ablage/Home, tatsächliche Hardware-Rückmeldungen und die gemeinsame Erprobung im Labor.
 Falls PC und Pi gemeinsam ROS-Nodes ausführen sollen, wird deren DDS-Verbindung separat geprüft.

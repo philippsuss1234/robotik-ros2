@@ -110,13 +110,28 @@ def run(dashboard):
     with tempfile.TemporaryDirectory(prefix="robotik pc ") as folder, tempfile.TemporaryFile(mode="w+") as log:
         image_path = Path(folder) / "blank frame.png"
         blank = np.full((240, 320, 3), 255, dtype=np.uint8)
-        marker_hues = {"green": 60, "pink": 165, "red": 0, "lila": 130}
-        marker_positions = {"green": (60, 50), "pink": (260, 50),
-                            "red": (60, 190), "lila": (260, 190)}
-        for name, hue in marker_hues.items():
-            hsv = np.uint8([[[hue, 255, 255]]])
-            color = tuple(int(value) for value in cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0])
-            cv2.circle(blank, marker_positions[name], 10, color, thickness=-1)
+        marker_rgb = {
+            "red": (150, 65, 50),
+            "green": (100, 140, 80),
+            "blue": (50, 65, 130),
+            "turquoise": (55, 110, 150),
+            "yellow": (180, 180, 80),
+        }
+        marker_positions = {
+            "red": (60, 50),
+            "green": (120, 50),
+            "blue": (180, 50),
+            "turquoise": (60, 180),
+            "yellow": (260, 50),
+        }
+        for name, rgb in marker_rgb.items():
+            cv2.circle(
+                blank,
+                marker_positions[name],
+                10,
+                tuple(reversed(rgb)),
+                thickness=-1,
+            )
         assert cv2.imwrite(str(image_path), blank)
         verify_image_launch(image_path)
         process = subprocess.Popen(

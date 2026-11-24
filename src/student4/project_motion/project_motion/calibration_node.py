@@ -22,10 +22,11 @@ from std_srvs.srv import Trigger
 from vision_msgs.msg import Detection2DArray
 
 from project_motion.calibration import (
-    calculate_homography,
+    calculate_affine_transform,
     detect_color_markers,
     image_to_bgr,
     transform_pixel,
+    validate_rgb_colors,
 )
 from project_interfaces.msg import (
     PickTarget,
@@ -50,60 +51,60 @@ class CalibrationNode(Node):
 
         self.image_size = None
         self.image_center = None
-        self.homography = None
+        self.affine_transform = None
         self.calibration_requested = self.calibration_mode == "mock"
-        self.marker_names = ("green", "pink", "red", "lila")
-        default_robot_points = {
-            "green": (-0.03969, 0.62510),
-            "pink": (0.10741, 0.52075),
-            "red": (-0.03770, 0.41643),
-            "lila": (0.25618, 0.41778),
+        self.marker_names = ("red", "green", "blue", "turquoise", "yellow")
+        default_robot_points_mm = {
+            "red": (-3.2, 631.0),
+            "green": (36.0, 631.0),
+            "blue": (76.3, 631.0),
+            "turquoise": (-51.0, 404.0),
+            "yellow": (199.2, 631.0),
+        }
+        default_rgb_colors = {
+            "red": (150, 65, 50),
+            "green": (100, 140, 80),
+            "blue": (50, 65, 130),
+            "turquoise": (55, 110, 150),
+            "yellow": (180, 180, 80),
         }
         self.robot_points = {}
-        default_hues = {"green": 60, "pink": 165, "red": 0, "lila": 130}
-        self.marker_hues = {}
+        self.marker_rgb_colors = {}
         for name in self.marker_names:
-            default_x, default_y = default_robot_points[name]
-            self.declare_parameter(f"marker_{name}_x", default_x)
-            self.declare_parameter(f"marker_{name}_y", default_y)
-            self.declare_parameter(f"marker_{name}_hue", default_hues[name])
-            point = (
-                float(self.get_parameter(f"marker_{name}_x").value),
-                float(self.get_parameter(f"marker_{name}_y").value),
+            default_x_mm, default_y_mm = default_robot_points_mm[name]
+            default_red, default_green, default_blue = default_rgb_colors[name]
+            self.declare_parameter(f"marker_{name}_x_mm", default_x_mm)
+            self.declare_parameter(f"marker_{name}_y_mm", default_y_mm)
+            self.declare_parameter(f"marker_{name}_r", default_red)
+            self.declare_parameter(f"marker_{name}_g", default_green)
+            self.declare_parameter(f"marker_{name}_b", default_blue)
+            point_mm = (
+                float(self.get_parameter(f"marker_{name}_x_mm").value),
+                float(self.get_parameter(f"marker_{name}_y_mm").value),
             )
-            hue = int(self.get_parameter(f"marker_{name}_hue").value)
+            point = (
+                point_mm[0] / 1000.0,
+                point_mm[1] / 1000.0,
+            )
             if not all(math.isfinite(value) for value in point):
                 raise ValueError(f"Roboterkoordinaten der Markierung {name} müssen endlich sein.")
-            if not 0 <= hue <= 179:
-                raise ValueError(f"HSV-Farbton der Markierung {name} muss zwischen 0 und 179 liegen.")
             self.robot_points[name] = point
-            self.marker_hues[name] = hue
-        calculate_homography(self.robot_points, self.robot_points)
+            self.marker_rgb_colors[name] = (
+                int(self.get_parameter(f"marker_{name}_r").value),
+                int(self.get_parameter(f"marker_{name}_g").value),
+                int(self.get_parameter(f"marker_{name}_b").value),
+            )
+        calculate_affine_transform(self.robot_points, self.robot_points)
 
-        self.declare_parameter("marker_hue_tolerance", 6)
-        self.declare_parameter("marker_min_saturation", 70)
-        self.declare_parameter("marker_min_value", 40)
+        self.declare_parameter("marker_rgb_tolerance", 10)
         self.declare_parameter("marker_min_area_px", 25)
-        self.marker_hue_tolerance = int(self.get_parameter("marker_hue_tolerance").value)
-        self.marker_min_saturation = int(self.get_parameter("marker_min_saturation").value)
-        self.marker_min_value = int(self.get_parameter("marker_min_value").value)
+        self.marker_rgb_tolerance = int(
+            self.get_parameter("marker_rgb_tolerance").value
+        )
         self.marker_min_area_px = int(self.get_parameter("marker_min_area_px").value)
-        if not 0 <= self.marker_hue_tolerance <= 90:
-            raise ValueError("marker_hue_tolerance muss zwischen 0 und 90 liegen.")
-        if not 0 <= self.marker_min_saturation <= 255:
-            raise ValueError("marker_min_saturation muss zwischen 0 und 255 liegen.")
-        if not 0 <= self.marker_min_value <= 255:
-            raise ValueError("marker_min_value muss zwischen 0 und 255 liegen.")
         if self.marker_min_area_px < 1:
             raise ValueError("marker_min_area_px muss positiv sein.")
-        for index, name in enumerate(self.marker_names):
-            for other_name in self.marker_names[index + 1:]:
-                hue_distance = abs(self.marker_hues[name] - self.marker_hues[other_name])
-                hue_distance = min(hue_distance, 180 - hue_distance)
-                if hue_distance <= 2 * self.marker_hue_tolerance:
-                    raise ValueError(
-                        f"HSV-Farbbereiche für {name} und {other_name} überschneiden sich."
-                    )
+        validate_rgb_colors(self.marker_rgb_colors, self.marker_rgb_tolerance)
 
         # Kameraposition im Robotersystem
         self.declare_parameter("camera_origin_x", 0.40)
@@ -122,7 +123,7 @@ class CalibrationNode(Node):
             raise ValueError("work_surface_z und grasp_height müssen endlich sein.")
 
         # Arbeitsraumgrenzen
-        self.declare_parameter("workspace_x_min", -0.040)
+        self.declare_parameter("workspace_x_min", -0.060)
         self.declare_parameter("workspace_x_max", 0.265)
         self.declare_parameter("workspace_y_min", 0.200)
         self.declare_parameter("workspace_y_max", 0.660)
@@ -168,10 +169,10 @@ class CalibrationNode(Node):
             response.message = "Mock-Modus: keine Kamerakalibrierung erforderlich."
             return response
 
-        self.homography = None
+        self.affine_transform = None
         self.calibration_requested = True
         response.success = True
-        response.message = "Kalibrierung angefordert; warte auf alle vier Farbmarkierungen."
+        response.message = "Kalibrierung angefordert; warte auf alle fünf RGB-Farbmarkierungen."
         self.get_logger().info("Neue Kamerakalibrierung angefordert.")
         return response
 
@@ -190,17 +191,15 @@ class CalibrationNode(Node):
         if not self.calibration_requested:
             return
 
-        if self.homography is not None:
+        if self.affine_transform is not None:
             return
 
         try:
             frame = image_to_bgr(image)
             marker_centers = detect_color_markers(
                 frame,
-                self.marker_hues,
-                self.marker_hue_tolerance,
-                self.marker_min_saturation,
-                self.marker_min_value,
+                self.marker_rgb_colors,
+                self.marker_rgb_tolerance,
                 self.marker_min_area_px,
             )
         except ValueError as error:
@@ -213,13 +212,16 @@ class CalibrationNode(Node):
         missing = [name for name in self.marker_names if name not in marker_centers]
         if missing:
             self.get_logger().warning(
-                f"Warte auf Kalibrierplatte; Markierungen fehlen: {', '.join(missing)}.",
+                f"Warte auf Kalibrierplatte; RGB-Markierungen fehlen: {', '.join(missing)}.",
                 throttle_duration_sec=5,
             )
             return
 
         try:
-            self.homography = calculate_homography(marker_centers, self.robot_points)
+            self.affine_transform = calculate_affine_transform(
+                marker_centers,
+                self.robot_points,
+            )
         except ValueError as error:
             self.get_logger().warning(
                 f"Kalibrierung noch nicht möglich: {error}",
@@ -232,14 +234,27 @@ class CalibrationNode(Node):
             f"{name}=({marker_centers[name][0]:.1f}, {marker_centers[name][1]:.1f}) px"
             for name in self.marker_names
         )
+        fit_errors = []
+        for name in self.marker_names:
+            mapped = transform_pixel(
+                self.affine_transform,
+                *marker_centers[name],
+            )
+            expected = self.robot_points[name]
+            error_mm = math.hypot(
+                mapped[0] - expected[0],
+                mapped[1] - expected[1],
+            ) * 1000.0
+            fit_errors.append(f"{name}={error_mm:.1f} mm")
         matrix_rows = "; ".join(
             "[" + ", ".join(f"{value:.8g}" for value in row) + "]"
-            for row in self.homography
+            for row in self.affine_transform
         )
         self.get_logger().info(
-            f"Vierpunktkalibrierung erfolgreich: {detected}; "
-            f"Homographie Pixel -> {self.get_parameter('robot_frame_id').value} "
-            f"(x/y in Metern): [{matrix_rows}]"
+            f"Fünfpunktkalibrierung erfolgreich (affin): {detected}; "
+            f"Abbildung Pixel -> {self.get_parameter('robot_frame_id').value} "
+            f"(x/y in Metern): [{matrix_rows}]; "
+            f"Fit-Abweichung an den Referenzpunkten: {', '.join(fit_errors)}"
         )
 
     def update_image_center(self):
@@ -261,9 +276,9 @@ class CalibrationNode(Node):
                 + delta_y * self.get_parameter("pixel_scale_y").value
             )
             return robot_x, robot_y
-        if self.homography is None:
+        if self.affine_transform is None:
             return None
-        return transform_pixel(self.homography, pixel_x, pixel_y)
+        return transform_pixel(self.affine_transform, pixel_x, pixel_y)
 
     # ======================================================
     # Sicherheitsprüfung
@@ -299,9 +314,9 @@ class CalibrationNode(Node):
     # ======================================================
 
     def on_detections(self, detections):
-        if (self.calibration_mode == "markers" and self.homography is None):
+        if (self.calibration_mode == "markers" and self.affine_transform is None):
             self.get_logger().warning(
-                "PickTargets warten auf die automatische Vierpunktkalibrierung.",
+                "PickTargets warten auf die automatische Fünfpunktkalibrierung.",
                 throttle_duration_sec=5,
             )
             return

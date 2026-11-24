@@ -4,35 +4,49 @@ import pytest
 from sensor_msgs.msg import Image
 
 from project_motion.calibration import (
-    calculate_homography,
+    calculate_affine_transform,
     detect_color_markers,
     image_to_bgr,
     transform_pixel,
 )
 
 
-MARKER_HUES = {"green": 60, "pink": 165, "red": 0, "lila": 130}
+MARKER_RGB = {
+    "red": (150, 65, 50),
+    "green": (100, 140, 80),
+    "blue": (50, 65, 130),
+    "turquoise": (55, 110, 150),
+    "yellow": (180, 180, 80),
+}
 ROBOT_POINTS = {
-    "green": (-0.03969, 0.62510),
-    "pink": (0.10741, 0.52075),
-    "red": (-0.03770, 0.41643),
-    "lila": (0.25618, 0.41778),
+    "red": (-0.0032, 0.631),
+    "green": (0.036, 0.631),
+    "blue": (0.0763, 0.631),
+    "turquoise": (-0.051, 0.404),
+    "yellow": (0.1992, 0.631),
 }
 IMAGE_POINTS = {
-    "green": (60, 50),
-    "pink": (260, 50),
-    "red": (60, 190),
-    "lila": (260, 190),
+    "red": (60, 50),
+    "green": (170, 50),
+    "blue": (280, 50),
+    "turquoise": (60, 180),
+    "yellow": (450, 50),
+}
+AFFINE_IMAGE_POINTS = {
+    name: (robot_point[0] * 1000 + 100, 700 - robot_point[1] * 1000)
+    for name, robot_point in ROBOT_POINTS.items()
 }
 
 
-def calibration_image(with_lila=True):
-    image = np.full((240, 320, 3), 255, dtype=np.uint8)
+def calibration_image(with_yellow=True, color_offsets=None):
+    image = np.full((240, 520, 3), 255, dtype=np.uint8)
     for name, (x, y) in IMAGE_POINTS.items():
-        if name == "lila" and not with_lila:
+        if name == "yellow" and not with_yellow:
             continue
-        hsv = np.uint8([[[MARKER_HUES[name], 255, 255]]])
-        bgr = tuple(int(value) for value in cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)[0, 0])
+        rgb = np.asarray(MARKER_RGB[name], dtype=np.int16)
+        if color_offsets and name in color_offsets:
+            rgb += np.asarray(color_offsets[name], dtype=np.int16)
+        bgr = tuple(int(value) for value in rgb[::-1])
         cv2.circle(image, (x, y), 10, bgr, thickness=-1)
     return image
 
@@ -62,45 +76,84 @@ def test_image_to_bgr_handles_row_padding_and_channel_order(
     ]
 
 
-def test_detects_four_color_markers_and_maps_them_to_robot_points():
+def test_detects_five_rgb_markers():
     centers = detect_color_markers(
-        calibration_image(), MARKER_HUES, 6, 70, 40, 25
+        calibration_image(), MARKER_RGB, 10, 25
     )
-    homography = calculate_homography(centers, ROBOT_POINTS)
 
     assert set(centers) == set(ROBOT_POINTS)
+    for name, expected in IMAGE_POINTS.items():
+        assert centers[name] == pytest.approx(expected, abs=0.1)
+
+
+def test_affine_calibration_maps_five_rgb_markers_to_robot_points():
+    affine_transform = calculate_affine_transform(
+        AFFINE_IMAGE_POINTS,
+        ROBOT_POINTS,
+    )
+
     for name, expected in ROBOT_POINTS.items():
-        actual = transform_pixel(homography, *centers[name])
+        actual = transform_pixel(affine_transform, *AFFINE_IMAGE_POINTS[name])
         assert actual == pytest.approx(expected, abs=1e-5)
 
 
-def test_calibration_waits_when_a_marker_is_missing():
+def test_calibration_waits_when_a_color_marker_is_missing():
     centers = detect_color_markers(
-        calibration_image(with_lila=False), MARKER_HUES, 6, 70, 40, 25
+        calibration_image(with_yellow=False), MARKER_RGB, 10, 25
     )
 
-    assert set(centers) == {"green", "pink", "red"}
-    with pytest.raises(ValueError, match="vier erkannte Markierungen"):
-        calculate_homography(centers, ROBOT_POINTS)
+    assert set(centers) == {"red", "green", "blue", "turquoise"}
+    with pytest.raises(ValueError, match="yellow"):
+        calculate_affine_transform(centers, ROBOT_POINTS)
 
 
 def test_calibration_rejects_collinear_robot_points():
     points = {
-        "green": (0.0, 0.0),
-        "pink": (1.0, 0.0),
-        "red": (2.0, 0.0),
-        "lila": (3.0, 0.0),
+        "red": (0.0, 0.0),
+        "green": (1.0, 0.0),
+        "blue": (2.0, 0.0),
+        "turquoise": (3.0, 0.0),
+        "yellow": (4.0, 0.0),
     }
 
     with pytest.raises(ValueError, match="Geraden"):
-        calculate_homography(IMAGE_POINTS, points)
+        calculate_affine_transform(IMAGE_POINTS, points)
+
+
+def test_rgb_tolerance_is_applied_per_channel():
+    inside = detect_color_markers(
+        calibration_image(color_offsets={"red": (10, -10, 5)}),
+        {"red": MARKER_RGB["red"]},
+        10,
+        25,
+    )
+    outside = detect_color_markers(
+        calibration_image(color_offsets={"red": (11, 0, 0)}),
+        {"red": MARKER_RGB["red"]},
+        10,
+        25,
+    )
+
+    assert set(inside) == {"red"}
+    assert outside == {}
+
+
+def test_rgb_color_ranges_must_not_overlap():
+    with pytest.raises(ValueError, match="überschneiden sich"):
+        detect_color_markers(
+            calibration_image(),
+            {"red": (100, 100, 100), "green": (115, 115, 115),
+             "blue": MARKER_RGB["blue"], "turquoise": MARKER_RGB["turquoise"]},
+            10,
+            25,
+        )
 
 
 def test_transform_rejects_points_on_the_projective_horizon():
-    homography = np.array([
+    transform = np.array([
         [1.0, 0.0, 0.0],
         [0.0, 1.0, 0.0],
         [1.0, 0.0, 0.0],
     ])
 
-    assert transform_pixel(homography, 0.0, 1.0) is None
+    assert transform_pixel(transform, 0.0, 1.0) is None
