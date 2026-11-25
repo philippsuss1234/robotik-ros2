@@ -8,10 +8,14 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
+from project_hardware.kinematics import DEFAULT_KINEMATICS_FILE
 
 
 def build_moveit_config(context):
     ur_type = LaunchConfiguration('ur_type').perform(context)
+    kinematics_params_file = LaunchConfiguration(
+        'kinematics_params_file'
+    ).perform(context)
     share_dir = Path(get_package_share_directory('project_hardware'))
     description_file = share_dir / 'description' / 'ur5e_robotiq_2f_85.urdf.xacro'
     semantic_file = share_dir / 'description' / 'ur5e_robotiq_2f_85.srdf'
@@ -19,7 +23,11 @@ def build_moveit_config(context):
         MoveItConfigsBuilder(robot_name='ur', package_name='ur_moveit_config')
         .robot_description(
             file_path=description_file,
-            mappings={'name': ur_type, 'ur_type': ur_type},
+            mappings={
+                'name': ur_type,
+                'ur_type': ur_type,
+                'kinematics_params': kinematics_params_file,
+            },
         )
         .robot_description_semantic(file_path=semantic_file)
         .to_moveit_configs()
@@ -29,7 +37,7 @@ def build_moveit_config(context):
 def build_moveit_nodes(context):
     moveit_config = build_moveit_config(context)
     launch_rviz = LaunchConfiguration('launch_rviz').perform(context)
-    use_sim_time = LaunchConfiguration('use_sim_time').perform(context)
+    use_sim_time = LaunchConfiguration('use_sim_time').perform(context) == 'true'
     rviz_config = (
         Path(get_package_share_directory('ur_moveit_config'))
         / 'config'
@@ -85,7 +93,19 @@ def launch_setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('ur_type', default_value='ur5e', choices=['ur5e']),
-        DeclareLaunchArgument('launch_rviz', default_value='false'),
-        DeclareLaunchArgument('use_sim_time', default_value='false'),
+        DeclareLaunchArgument(
+            'kinematics_params_file',
+            default_value=str(DEFAULT_KINEMATICS_FILE),
+        ),
+        DeclareLaunchArgument(
+            'launch_rviz',
+            default_value='false',
+            choices=['true', 'false'],
+        ),
+        DeclareLaunchArgument(
+            'use_sim_time',
+            default_value='false',
+            choices=['true', 'false'],
+        ),
         OpaqueFunction(function=launch_setup),
     ])

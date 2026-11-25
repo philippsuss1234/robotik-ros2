@@ -338,7 +338,7 @@ class UR5eMotionServer(Node):
         self.declare_parameter("robot_frame_id", "base_link")
         self.declare_parameter("planning_group", "ur_manipulator")
         self.declare_parameter("end_effector_link", "tool_tcp")
-        self.declare_parameter("workspace_bounds", [])
+        self.declare_parameter("workspace_bounds", [0.0] * 6)
         self.declare_parameter("table_plane_z", -0.095)
         self.declare_parameter("camera_stand_x", 0.3235)
         self.declare_parameter("camera_stand_y", 0.508)

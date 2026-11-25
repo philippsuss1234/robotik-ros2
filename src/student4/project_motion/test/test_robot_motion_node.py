@@ -76,3 +76,21 @@ def test_hardware_gripper_command_uses_real_action_goal_and_reports_result():
             node.destroy_node()
         if not was_initialized:
             rclpy.shutdown()
+
+
+def test_hardware_readiness_callbacks_record_heartbeat_times():
+    was_initialized = rclpy.ok()
+    if not was_initialized:
+        rclpy.init()
+
+    adapter = RobotMotionNode()
+    try:
+        adapter.hardware_motion_ready_callback(Bool(data=True))
+        adapter.hardware_gripper_ready_callback(Bool(data=True))
+
+        assert adapter.hardware_motion_ready_last_seen is not None
+        assert adapter.hardware_gripper_ready_last_seen is not None
+    finally:
+        adapter.destroy_node()
+        if not was_initialized:
+            rclpy.shutdown()

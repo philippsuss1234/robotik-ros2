@@ -1,6 +1,7 @@
 """State-machine adapter that forwards validated pose goals to a motion backend."""
 import copy
 import math
+import time
 
 import rclpy
 from action_msgs.msg import GoalStatus

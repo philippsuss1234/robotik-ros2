@@ -15,16 +15,24 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, PushRosNamespace
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from project_hardware.kinematics import DEFAULT_KINEMATICS_FILE
 
 
 def validate_hardware_configuration(context):
-    if (
-        LaunchConfiguration("use_hardware").perform(context) == "true"
-        and not LaunchConfiguration("robot_ip").perform(context).strip()
-    ):
+    if LaunchConfiguration("use_hardware").perform(context) != "true":
+        return []
+    if not LaunchConfiguration("robot_ip").perform(context).strip():
         raise RuntimeError(
             "robot_ip is required when use_hardware:=true; "
             "set the UR5e controller address explicitly."
+        )
+    if not DEFAULT_KINEMATICS_FILE.is_file():
+        raise RuntimeError(
+            "Robot-specific UR5e calibration is missing at "
+            f"{DEFAULT_KINEMATICS_FILE}. Extract it with "
+            "`ros2 launch ur_calibration calibration_correction.launch.py "
+            "robot_ip:=<UR5E_IP> "
+            f"target_filename:={DEFAULT_KINEMATICS_FILE}`."
         )
     return []
 

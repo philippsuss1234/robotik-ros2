@@ -57,6 +57,23 @@ Pi-Installation, Netzwerkverbindung, Kamera und Roboterfreigabe sind getrennte P
 
 ## Gemeinsamer Start mit echter Kamera
 
+Vor dem ersten Hardwarestart muss die UR5e-Kinematik von genau diesem
+Robotercontroller ausgelesen werden. Im Pi-Desktop-Terminal:
+
+```bash
+cd ~/robotik_ws
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+mkdir -p "$HOME/.config/robotik_ros2"
+ros2 launch ur_calibration calibration_correction.launch.py \
+  robot_ip:=DEINE_UR5E_IP \
+  target_filename:="$HOME/.config/robotik_ros2/ur5e_kinematics.yaml"
+```
+
+Das liest die Kalibrierung aus, bewegt den Roboter aber nicht. Falls der
+anschließende Hardwarestart weiterhin eine Abweichung der UR-Kinematik meldet,
+nicht auf START drücken.
+
 Nach der Vision-Einrichtung aus [PC_INTEGRATION.md](PC_INTEGRATION.md) im Pi-Desktop-Terminal:
 
 ```bash
@@ -67,7 +84,8 @@ bash integration/pc-test/start_demo.sh robot_ip:=<UR5E_CONTROLLER_IP> camera_ind
 
 Das Skript startet den gemeinsamen Hardware-Launch. `robot_ip` ist die IP-Adresse des
 UR5e-Controllers, nicht die des Pi; ohne sie startet der Hardwaremodus nicht. Nur der
-Detektor öffnet die Kamera. Nach erfolgreicher Kalibrierung fährt der Roboter erst,
+Detektor öffnet die Kamera. Ohne die zuvor extrahierte Kinematikdatei startet der
+Hardwaremodus ebenfalls nicht. Nach erfolgreicher Kalibrierung fährt der Roboter erst,
 wenn im Dashboard START gedrückt wird. Der Pi muss dafür mit dem UR5e-Netz verbunden
 sein, und Roboter, URCap-Greifer, TCP, Arbeitszelle sowie Kollisionsszene müssen
 betriebsbereit und vor Ort geprüft sein. Ein echter Bewegungszyklus auf dem Pi wurde

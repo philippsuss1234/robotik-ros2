@@ -1,10 +1,13 @@
+import rclpy
 import pytest
 
 from geometry_msgs.msg import PoseStamped
 from project_interfaces.action import MoveToPose
+from rclpy.parameter import Parameter
 
 from project_hardware.ur5e_motion_server import (
     MotionConfiguration,
+    UR5eMotionServer,
     make_environment_collision_scene,
     make_move_group_goal,
     validate_goal,
@@ -49,6 +52,27 @@ def configuration(**overrides):
     }
     values.update(overrides)
     return MotionConfiguration(**values)
+
+
+def test_workspace_bounds_accepts_the_yaml_double_array():
+    was_initialized = rclpy.ok()
+    if not was_initialized:
+        rclpy.init()
+
+    node = UR5eMotionServer()
+    try:
+        result = node.set_parameters([
+            Parameter(
+                "workspace_bounds",
+                value=[-0.060, 0.265, 0.200, 0.660, -0.095, 0.200],
+            )
+        ])
+
+        assert result[0].successful
+    finally:
+        node.destroy_node()
+        if not was_initialized:
+            rclpy.shutdown()
 
 
 def goal(mock_mode=False, velocity_scaling=0.1):

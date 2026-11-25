@@ -7,6 +7,7 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from project_hardware.kinematics import DEFAULT_KINEMATICS_FILE
 
 
 def launch_components(context):
@@ -17,6 +18,11 @@ def launch_components(context):
         raise RuntimeError(
             "robot_ip is required when enable_hardware:=true; "
             "set the UR5e controller address explicitly."
+        )
+    if hardware_enabled and not DEFAULT_KINEMATICS_FILE.is_file():
+        raise RuntimeError(
+            "Robot-specific UR5e calibration is missing at "
+            f"{DEFAULT_KINEMATICS_FILE}."
         )
     if gripper_enabled and not hardware_enabled:
         raise RuntimeError(

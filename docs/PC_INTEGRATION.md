@@ -86,6 +86,18 @@ Die Tests ändern keine dauerhaften Domain-/Netzwerkeinstellungen.
 
 ## Hardware-Dashboard starten
 
+Vor dem ersten Hardwarestart muss die UR5e-Kinematik direkt von genau diesem
+Robotercontroller ausgelesen werden. Das verhindert, dass UR-Treiber und MoveIt
+mit der ungenauen Standardkinematik planen:
+
+    mkdir -p "$HOME/.config/robotik_ros2"
+    ros2 launch ur_calibration calibration_correction.launch.py robot_ip:=DEINE_UR5E_IP target_filename:="$HOME/.config/robotik_ros2/ur5e_kinematics.yaml"
+
+Der Befehl liest die Kalibrierung aus, erteilt aber keinen Bewegungsbefehl. Beim
+anschließenden Hardwarestart darf die UR-Warnung über abweichende Kinematik nicht
+mehr erscheinen. Andernfalls nicht auf START drücken und erst die Kalibrierdatei
+prüfen.
+
 Ein normaler Hardwarestart mit Webcam und Dashboard (IP ersetzen):
 
     bash scripts/start_pc_demo.sh robot_ip:=DEINE_UR5E_IP
@@ -100,6 +112,7 @@ Für eine Simulation ohne Hardware (z. B. Entwicklung/Integrationstests):
 
 Das Startskript öffnet das Dashboard und beschränkt ROS-Discovery für diesen Prozess
 auf LOCALHOST. Der Hardwaremodus ist Standard; ohne `robot_ip` bricht der Start ab.
+Ohne die oben extrahierte Kalibrierdatei wird der Hardwarestart ebenfalls abgebrochen.
 Nach erfolgreicher Kalibrierung führt START den normalen Pick-and-Place-Zyklus aus;
 FINISHED -> RESET bereitet den nächsten vor.
 Strg+C im zugehörigen Terminal beendet den gesamten Aufbau. Den Launch nur einmal starten.
