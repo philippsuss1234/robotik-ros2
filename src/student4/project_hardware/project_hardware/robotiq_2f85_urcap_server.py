@@ -10,6 +10,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Bool
 
 from project_interfaces.action import SetGripper
 from project_hardware.robotiq_urcap_client import RobotiqUrCapClient
@@ -58,6 +59,11 @@ class Robotiq2F85UrCapServer(Node):
         self.joint_state_publisher = self.create_publisher(
             JointState,
             "/joint_states",
+            10,
+        )
+        self.ready_publisher = self.create_publisher(
+            Bool,
+            "gripper_ready",
             10,
         )
         poll_period = float(self.get_parameter("poll_period_sec").value)
@@ -120,6 +126,7 @@ class Robotiq2F85UrCapServer(Node):
             bool(self.get_parameter("hardware_enabled").value)
             and bool(self.get_parameter("gripper_enabled").value)
         ):
+            self.publish_readiness(False)
             return
 
         try:
@@ -136,12 +143,14 @@ class Robotiq2F85UrCapServer(Node):
             raw_position = self.get_var("POS")
             joint_position = raw_position_to_joint_position(raw_position)
         except (OSError, RuntimeError, UnicodeError, ValueError) as error:
+            self.publish_readiness(False)
             message = f"Robotiq joint-state feedback unavailable: {error}"
             if message != self.last_feedback_error:
                 self.get_logger().error(message)
                 self.last_feedback_error = message
             return
 
+        self.publish_readiness(True)
         joint_state = JointState()
         joint_state.header.stamp = self.get_clock().now().to_msg()
         joint_state.name = [GRIPPER_JOINT_NAME]
@@ -150,6 +159,11 @@ class Robotiq2F85UrCapServer(Node):
         if self.last_feedback_error is not None:
             self.get_logger().info("Robotiq joint-state feedback recovered.")
             self.last_feedback_error = None
+
+    def publish_readiness(self, ready):
+        message = Bool()
+        message.data = ready
+        self.ready_publisher.publish(message)
 
     def accept_goal(self, goal):
         with self.lock:

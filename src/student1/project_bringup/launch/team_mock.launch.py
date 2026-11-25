@@ -21,7 +21,6 @@ def generate_launch_description():
                  'workspace_z_min': -1.0, 'workspace_z_max': 1.0,
              }]),
         Node(package='project_motion', executable='actuators_mock', namespace=namespace),
-        Node(package='project_bringup', executable='control_mock_bridge', namespace=namespace),
         Node(package='project_motion', executable='robot_motion', namespace=namespace,
              parameters=[{
                  'workspace_x_min': -1.0, 'workspace_x_max': 1.0,

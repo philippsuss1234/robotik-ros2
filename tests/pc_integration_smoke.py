@@ -45,10 +45,16 @@ def terminate(process):
     process.wait()
 
 
-def verify_bad_argument(argument):
+def verify_bad_argument(*arguments):
     with tempfile.TemporaryFile(mode="w+") as log:
         process = subprocess.Popen(
-            ["ros2", "launch", "project_bringup", "team_pc.launch.py", argument],
+            [
+                "ros2",
+                "launch",
+                "project_bringup",
+                "team_pc.launch.py",
+                *arguments,
+            ],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             process.wait(timeout=15)
@@ -64,7 +70,10 @@ def verify_bad_argument(argument):
                 raise AssertionError("Invalid launch input left background nodes running")
         finally:
             terminate(process)
-    print(f"PASS: rejected {argument} without background nodes", flush=True)
+    print(
+        f"PASS: rejected {' '.join(arguments)} without background nodes",
+        flush=True,
+    )
 
 
 def verify_image_launch(image_path):
@@ -72,7 +81,7 @@ def verify_image_launch(image_path):
     with tempfile.TemporaryFile(mode="w+") as log:
         process = subprocess.Popen(
             ["ros2", "launch", "project_bringup", "team_pc.launch.py",
-             f"image_path:={image_path}"],
+             "use_hardware:=false", f"image_path:={image_path}"],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         probe = None
         try:
@@ -104,18 +113,22 @@ def verify_image_launch(image_path):
 
 def run(dashboard):
     torch.set_num_threads(2)
-    for argument in ("dashboard:=true~", "show_image:=true~",
-                     "image_path:=/no/such/robotik-image.png"):
-        verify_bad_argument(argument)
+    for arguments in (
+        ("dashboard:=true~",),
+        ("show_image:=true~",),
+        ("use_hardware:=false", "image_path:=/no/such/robotik-image.png"),
+        ("dashboard:=true",),
+    ):
+        verify_bad_argument(*arguments)
     with tempfile.TemporaryDirectory(prefix="robotik pc ") as folder, tempfile.TemporaryFile(mode="w+") as log:
         image_path = Path(folder) / "blank frame.png"
         blank = np.full((240, 320, 3), 255, dtype=np.uint8)
         marker_rgb = {
-            "red": (150, 65, 50),
-            "green": (100, 140, 80),
-            "blue": (50, 65, 130),
-            "turquoise": (55, 110, 150),
-            "yellow": (180, 180, 80),
+            "red": (180, 85, 63),
+            "green": (115, 160, 100),
+            "blue": (65, 85, 140),
+            "turquoise": (65, 120, 170),
+            "yellow": (200, 200, 90),
         }
         marker_positions = {
             "red": (60, 50),
@@ -136,7 +149,8 @@ def run(dashboard):
         verify_image_launch(image_path)
         process = subprocess.Popen(
             ["ros2", "launch", "project_bringup", "team_pc.launch.py",
-             "detector:=false", f"dashboard:={str(dashboard).lower()}",
+             "use_hardware:=false", "detector:=false",
+             f"dashboard:={str(dashboard).lower()}",
              "object_timeout_sec:=2.0", "workspace_x_min:=-1.0", "workspace_x_max:=1.0",
              "workspace_y_min:=0.0", "workspace_y_max:=1.0"],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)

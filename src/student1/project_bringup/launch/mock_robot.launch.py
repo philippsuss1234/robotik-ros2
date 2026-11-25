@@ -13,11 +13,4 @@ def generate_launch_description():
             output='screen'
         ),
 
-        Node(
-            package='project_bringup',
-            executable='control_mock_bridge',
-            name='control_mock_bridge',
-            output='screen'
-        ),
-
     ])

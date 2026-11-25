@@ -6,6 +6,7 @@ import pytest
 import rclpy
 from rclpy.parameter import Parameter
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Bool
 
 from project_hardware.robotiq_2f85_urcap_server import (
     GRIPPER_JOINT_NAME,
@@ -114,7 +115,9 @@ def test_active_gripper_position_is_published_for_robot_state():
 
     node = Robotiq2F85UrCapServer()
     received = []
+    readiness = []
     node.create_subscription(JointState, "/joint_states", received.append, 10)
+    node.create_subscription(Bool, "gripper_ready", readiness.append, 10)
     node.set_parameters([
         Parameter("hardware_enabled", value=True),
         Parameter("gripper_enabled", value=True),
@@ -123,11 +126,12 @@ def test_active_gripper_position_is_published_for_robot_state():
     ])
     try:
         for _ in range(10):
-            if received:
+            if received and readiness:
                 break
             rclpy.spin_once(node, timeout_sec=0.1)
 
         assert received
+        assert any(message.data for message in readiness)
         assert received[0].name == [GRIPPER_JOINT_NAME]
         assert received[0].position == pytest.approx([0.394704], abs=1e-6)
     finally:

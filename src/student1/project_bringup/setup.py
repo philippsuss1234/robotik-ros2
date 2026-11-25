@@ -9,5 +9,5 @@ setup(name='project_bringup', version='0.1.0', packages=find_packages(),
       install_requires=['setuptools'], zip_safe=True,
       maintainer='Robotikprojekt Team',
       maintainer_email='246079605+philippsuss1234@users.noreply.github.com',
-      description='Shared startup for camera/file detection and simulated motion.', license='TODO',
+      description='Shared hardware-first UR5e bringup with an integration-test mock.', license='TODO',
       entry_points={'console_scripts': ['camera_mock = project_bringup.camera_mock:main', 'control_mock_bridge = project_bringup.control_mock_bridge:main']})

@@ -20,7 +20,7 @@ from sensor_msgs.msg import Image
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
-from project_interfaces.action import MoveToPose
+from project_interfaces.action import MoveToPose, SetGripper
 from project_interfaces.msg import PickTargetArray
 
 
@@ -74,7 +74,7 @@ def verify_team_pc_typed_flow():
     with tempfile.TemporaryFile(mode='w+') as log:
         process = subprocess.Popen(
             ['ros2', 'launch', 'project_bringup', 'team_pc.launch.py',
-             'detector:=false', 'object_timeout_sec:=5.0',
+             'use_hardware:=false', 'detector:=false', 'object_timeout_sec:=5.0',
              'workspace_x_min:=-1.0', 'workspace_x_max:=1.0',
              'workspace_y_min:=0.0', 'workspace_y_max:=1.0'],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -125,11 +125,11 @@ def verify_team_pc_typed_flow():
             image.step = 640 * 3
             frame = np.zeros((image.height, image.width, 3), dtype=np.uint8)
             marker_rgb = {
-                'red': (150, 65, 50),
-                'green': (100, 140, 80),
-                'blue': (50, 65, 130),
-                'turquoise': (55, 110, 150),
-                'yellow': (180, 180, 80),
+                'red': (180, 85, 63),
+                'green': (115, 160, 100),
+                'blue': (65, 85, 140),
+                'turquoise': (65, 120, 170),
+                'yellow': (200, 200, 90),
             }
             robot_points_m = {
                 'red': (-0.0032, 0.631),
@@ -217,7 +217,7 @@ def verify_team_pc_typed_flow():
                 process.wait()
 
 
-def verify_launch_cycle(package, launch_file, namespace):
+def verify_launch_cycle(package, launch_file, namespace, require_action_servers=False):
     with tempfile.TemporaryFile(mode='w+') as log:
         process = subprocess.Popen(
             ['ros2', 'launch', package, launch_file],
@@ -249,8 +249,34 @@ def verify_launch_cycle(package, launch_file, namespace):
                 String, f'{prefix}/error_status',
                 lambda message: errors.append(message.data), qos)
             start = node.create_client(Trigger, f'{prefix}/start_cycle')
+            motion = ActionClient(
+                node,
+                MoveToPose,
+                f'{prefix}/motion/move_to_pose',
+            )
+            gripper = ActionClient(
+                node,
+                SetGripper,
+                f'{prefix}/gripper/set_state',
+            )
 
-            wait(node, lambda: start.service_is_ready() and readiness and states)
+            wait(
+                node,
+                lambda: (
+                    start.service_is_ready()
+                    and readiness
+                    and any(readiness)
+                    and states
+                ),
+            )
+            if require_action_servers:
+                wait(
+                    node,
+                    lambda: (
+                        motion.server_is_ready()
+                        and gripper.server_is_ready()
+                    ),
+                )
             response = start.call_async(Trigger.Request())
             wait(node, response.done)
             assert response.result().success, response.result().message
@@ -299,13 +325,18 @@ def main():
         try:
             rclpy.init()
             node = Node('team_integration_test')
-            images, detections, targets, states, stop_confirmations = [], [], [], [], []
+            images, detections, targets, states, readiness, stop_confirmations = (
+                [], [], [], [], [], []
+            )
             node.create_subscription(Image, '/mock_v1/camera/image_raw', images.append, qos_profile_sensor_data)
             node.create_subscription(Detection2DArray, '/mock_v1/vision/detections', detections.append, 10)
             node.create_subscription(PickTargetArray, '/mock_v1/pick_targets', targets.append, 10)
             node.create_subscription(
                 String, '/mock_v1/system_state', lambda message: states.append(message.data),
                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+            node.create_subscription(
+                Bool, '/mock_v1/robot_ready',
+                lambda message: readiness.append(message.data), 10)
             node.create_subscription(
                 Bool, '/mock_v1/stop_confirmed',
                 lambda message: stop_confirmations.append(message.data),
@@ -316,7 +347,23 @@ def main():
             motion = ActionClient(node, MoveToPose, '/mock_v1/motion/move_to_pose')
 
             wait(node, lambda: images and detections and targets and states and start.service_is_ready())
-            spin_for(node, 1.0)
+            wait(
+                node,
+                lambda: (
+                    any(
+                        stamp(detection.header) in {
+                            stamp(image.header) for image in images
+                        }
+                        for detection in detections
+                    )
+                    and any(
+                        stamp(target.header) in {
+                            stamp(image.header) for image in images
+                        }
+                        for target in targets
+                    )
+                ),
+            )
             source_stamps = {stamp(image.header) for image in images}
             assert any(stamp(detection.header) in source_stamps for detection in detections)
             assert any(stamp(target.header) in source_stamps for target in targets)
@@ -336,6 +383,7 @@ def main():
                 assert response.success, response.message
                 return response
 
+            wait(node, lambda: readiness and any(readiness))
             call(start)
             wait(node, lambda: states[-1] in ('FINISHED', 'ERROR'))
             assert states[-1] == 'FINISHED', states
@@ -409,7 +457,12 @@ def main():
                 process.wait()
 
     verify_team_pc_typed_flow()
-    verify_launch_cycle('project_bringup', 'full_mock_system.launch.py', '')
+    verify_launch_cycle(
+        'project_bringup',
+        'full_mock_system.launch.py',
+        '',
+        require_action_servers=True,
+    )
     verify_launch_cycle('project_control', 'mock_demo.launch.py', 'mock')
 
 

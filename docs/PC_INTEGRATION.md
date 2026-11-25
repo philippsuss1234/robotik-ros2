@@ -11,8 +11,9 @@ ARM64- und Livekamera-Prüfung ist in [PI_TEST_2026-11-02.md](PI_TEST_2026-11-02
 - Ein neuer gemeinsamer Launch team_pc.launch.py im Namespace /pc_demo.
 - Kamera oder gespeicherte Bilddatei als Eingabe. Ein Bild wird für ROS-Tests wiederholt eingelesen/veröffentlicht.
 - Kamera und YOLO laufen derzeit im selben Node; nur dieser Prozess öffnet das Kameragerät.
-- Bewegungen und Greifer werden ausschließlich durch project_control/mock_robot simuliert.
-  Dessen eigene erfundene Objekterkennung ist in diesem Launch ausgeschaltet.
+- Der gemeinsame Start verwendet standardmäßig den UR5e und den realen Greifer.
+  `use_hardware:=false` schaltet für Simulationen und Integrationstests auf
+  `project_control/mock_robot`; dessen erfundene Objekterkennung bleibt ausgeschaltet.
 - Der Kalibrier-Node wandelt 2D-Boxen in typisierte `PickTargetArray`-Nachrichten um;
   die Zustandsmaschine wartet bei leeren Targets bis zum Suchzeitlimit.
 - Der doppelte detector_node.py-Einstieg verweist auf die gepflegte Paketimplementierung.
@@ -60,7 +61,8 @@ Optional zeigt dieser automatisierte Test das Dashboard und schließt es danach 
 
     bash scripts/test_pc.sh --dashboard
 
-Der Test erzeugt ein temporäres weißes Bild mit synthetischen RGB-Farbmarkierungen, lädt das
+Der automatisierte Test startet ausdrücklich `use_hardware:=false`; er darf nicht mit
+angeschlossener Hardware-Steuerung ausgeführt werden. Er erzeugt ein temporäres weißes Bild mit synthetischen RGB-Farbmarkierungen, lädt das
 echte Team-Modell und prüft dessen Inference und ROS-Ausgaben sowie die affine Fünfpunktkalibrierung.
 Für positive Erkennungen ersetzt er anschließend die
 Inference-Antwort ausschließlich innerhalb des Testprozesses durch kontrollierte Ergebnisse.
@@ -82,28 +84,28 @@ Der PC-Test nutzt Domain 87 und lokale Discovery; der bisherige typisierte Mock-
 Domain 86. Testprozesse und temporäre Bilder werden auch bei Fehlern aufgeräumt.
 Die Tests ändern keine dauerhaften Domain-/Netzwerkeinstellungen.
 
-## Später ein echtes Foto oder die Webcam verwenden
+## Hardware-Dashboard starten
 
-Mit eigenem Würfelfoto (Pfad ersetzen):
+Ein normaler Hardwarestart mit Webcam und Dashboard (IP ersetzen):
 
-    bash scripts/start_pc_demo.sh image_path:=/absoluter/pfad/wuerfel.jpg
+    bash scripts/start_pc_demo.sh robot_ip:=DEINE_UR5E_IP
 
-Mit angeschlossener Webcam:
+Mit einem Bild als Eingabe, weiterhin im normalen Hardwaremodus:
 
-    bash scripts/start_pc_demo.sh camera_index:=0 show_image:=true
+    bash scripts/start_pc_demo.sh robot_ip:=DEINE_UR5E_IP image_path:=/absoluter/pfad/wuerfel.jpg
 
-Für den Hardware-Einzeltest über das Dashboard (ersetzt den Mock-Aufbau; IP ersetzen):
+Für eine Simulation ohne Hardware (z. B. Entwicklung/Integrationstests):
 
-    bash scripts/start_pc_demo.sh hardware_single_test:=true robot_ip:=DEINE_UR5E_IP
+    bash scripts/start_pc_demo.sh use_hardware:=false
 
-Das Skript öffnet im Mock-Modus das Dashboard und beschränkt ROS-Discovery für diesen
-Prozess auf LOCALHOST. Nur im Mock-Modus kann `dashboard:=false` das Fenster abschalten;
-der Hardware-Einzeltest startet sein Dashboard standardmäßig.
-START fordert den Zyklus an; FINISHED -> RESET bereitet den nächsten vor.
+Das Startskript öffnet das Dashboard und beschränkt ROS-Discovery für diesen Prozess
+auf LOCALHOST. Der Hardwaremodus ist Standard; ohne `robot_ip` bricht der Start ab.
+Nach erfolgreicher Kalibrierung führt START den normalen Pick-and-Place-Zyklus aus;
+FINISHED -> RESET bereitet den nächsten vor.
 Strg+C im zugehörigen Terminal beendet den gesamten Aufbau. Den Launch nur einmal starten.
 Beendet sich der Detektor, werden auch die übrigen Demo-Prozesse beendet.
-Im Hardware-Einzeltestmodus wird das separate Dashboard des Einzeltests gestartet; die
-Roboterbewegung beginnt weiterhin nur nach Kalibrierung, Erkennung und bewusster Bestätigung.
+Die Bewegung beginnt nur nach Betätigung von START. Prüfe vor jedem Start die freie
+Arbeitszelle und die Erreichbarkeit des Not-Halts. STOP ist kein Not-Halt.
 
 Wichtige Argumente:
 
@@ -118,12 +120,13 @@ Wichtige Argumente:
 | show_image | false | OpenCV-Vorschau; benötigt grafische Sitzung |
 | dashboard | false im Launch, true im Startskript | Tk-Oberfläche |
 | detector | true | false nur für externe Testdaten; kein Ersatz für die Erkennung |
+| use_hardware | true | false nur für Simulation und automatisierte Integrationstests |
 | workspace_x_min/max, workspace_y_min/max | -0.060/0.265, 0.200/0.660 | Grenzen der Target-Ausgabe in Metern; vor realer Nutzung festlegen |
 | work_surface_z | -0.095 | Höhe der Arbeitsfläche im `base_link`, Meter |
 | grasp_height | 0.02 | Greifpose über der Arbeitsfläche, Meter |
 | marker_<farbe>_x_mm/y_mm | Werte siehe Tabelle unten | Gemessene X/Y-Koordinaten der Markierung im Roboterframe, Millimeter |
 | marker_<farbe>_r/g/b | Werte siehe Tabelle unten | Gemessener RGB-Wert der jeweiligen Farbfläche (0–255) |
-| marker_rgb_tolerance | 20 | Zulässige Abweichung je RGB-Kanal |
+| marker_rgb_tolerance | 15 | Zulässige Abweichung je RGB-Kanal; hält die Farbbereiche getrennt |
 | marker_min_area_px | 25 | Mindestfläche einer Farbkomponente im Bild |
 
 ## Tatsächliche Schnittstellen dieses Aufbaus

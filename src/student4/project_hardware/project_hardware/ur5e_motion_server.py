@@ -24,6 +24,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from shape_msgs.msg import Plane, SolidPrimitive
+from std_msgs.msg import Bool
 
 from project_interfaces.action import MoveToPose
 
@@ -391,10 +392,36 @@ class UR5eMotionServer(Node):
             cancel_callback=self.accept_cancel,
             callback_group=self.callback_group,
         )
+        self.ready_publisher = self.create_publisher(
+            Bool,
+            "robot_ready",
+            10,
+        )
+        self.create_timer(0.5, self.publish_readiness)
         self.get_logger().warning(
             "Hardware motion adapter is isolated. Real movement requires explicit "
             "launch gates and measured workspace configuration."
         )
+
+    def publish_readiness(self):
+        config = self.configuration()
+        workspace = config.workspace_bounds
+        ready = (
+            config.hardware_enabled
+            and config.motion_enabled
+            and config.safety_setup_confirmed
+            and config.planning_scene_confirmed
+            and len(workspace) == 6
+            and all(math.isfinite(value) for value in workspace)
+            and workspace[0] < workspace[1]
+            and workspace[2] < workspace[3]
+            and workspace[4] < workspace[5]
+            and self.move_group.server_is_ready()
+            and self.apply_planning_scene.service_is_ready()
+        )
+        message = Bool()
+        message.data = ready
+        self.ready_publisher.publish(message)
 
     def configuration(self):
         return MotionConfiguration(

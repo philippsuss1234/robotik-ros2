@@ -4,13 +4,14 @@ Stand: 4. November 2026. Der integrierte Kamerabetrieb wurde am 2. November auf 
 
 ## Tatsächlich laufende Kamera-Demo
 
-Logitech C270 → `cube_detection` mit YOLO → Erkennung → `project_control` → simulierte Bewegung/Greifer.
+Logitech C270 → `cube_detection` mit YOLO → Erkennung → `project_control` → UR5e/Greifer.
 Das Dashboard zeigt Zustände und Fehler an und bietet START, STOP und RESET.
 
-Der gemeinsame Launch `team_pc.launch.py` läuft standardmäßig mit simuliertem Roboter im
-Namespace `/pc_demo`. Für den realen Einzeltest kann ausdrücklich
-`hardware_single_test:=true robot_ip:=...` gesetzt werden; dann ersetzt der Hardware-
-Einzeltest den Mock-Aufbau und startet sein eigenes Dashboard.
+Der gemeinsame Launch `team_pc.launch.py` verwendet standardmäßig den Hardware-Roboter
+im Namespace `/pc_demo`; `robot_ip:=...` ist erforderlich. Das Dashboard bietet nur
+START, STOP und RESET. START führt den normalen Pick-and-Place-Zyklus aus. Für
+Simulationen und automatisierte Integrationstests kann `use_hardware:=false` gesetzt
+werden; dabei bleibt derselbe Ablauf mit simuliertem Roboter aktiv.
 Kamera und Inference verwenden denselben Node; nur dieser öffnet das Kameragerät.
 Die 2D-Boxen werden vom Kalibrier-Node in typisierte `PickTargetArray`-Nachrichten
 umgewandelt und von der Zustandsmaschine verwendet. Eine parallele FOUND/NOT_FOUND-
@@ -21,7 +22,7 @@ String-Schnittstelle wird dafür nicht verwendet.
 | Kamera → Beobachter | `/pc_demo/camera/image_raw` | `sensor_msgs/msg/Image`, bgr8 |
 | Erkennung → Student 4 | `/pc_demo/vision/detections` | `vision_msgs/msg/Detection2DArray`, Pixelboxen, Klasse und Score |
 | Erkennung → Kalibrierung | `/pc_demo/vision/detections` | `vision_msgs/msg/Detection2DArray`, Pixelboxen |
-| Kalibrierung → Zustandsmaschine | `/pc_demo/pick_targets` | `project_interfaces/msg/PickTargetArray`, Mock-Pose und Metadaten |
+| Kalibrierung → Zustandsmaschine | `/pc_demo/pick_targets` | `project_interfaces/msg/PickTargetArray`, kalibrierte Pose und Metadaten |
 | Zustandsmaschine → Dashboard | `/pc_demo/system_state`, `/pc_demo/error_status`, `/pc_demo/process_message` | `std_msgs/msg/String` |
 | Bedienung → Zustandsmaschine | `/pc_demo/start_cycle`, `/pc_demo/stop_cycle`, `/pc_demo/reset_cycle` | `std_srvs/srv/Trigger` |
 
@@ -29,8 +30,9 @@ Frames, Zeitstempel und QoS: [PC_INTEGRATION.md](PC_INTEGRATION.md).
 Beim PC-Launch fordert das Dashboard einmal beim Start eine planare affine
 Fünfpunktabbildung aus den RGB-Farbmarkierungen der Kalibrierplatte an; weitere Kamerabilder lösen keine
 Neukalibrierung aus. Intrinsische Kameraparameter, TCP und echte Greifposen sind damit
-weiterhin nicht kalibriert.
-Der simulierte Ready-Heartbeat bestätigt nur das laufende Simulationsprogramm.
+weiterhin nicht kalibriert. Die Simulation bestätigt nur den laufenden Mock-Backend.
+Im Hardwaremodus wird die Freigabe erst bei verfügbaren Hardware-Actions, MoveIt und
+aktivem Greifer veröffentlicht.
 
 ## Verantwortungsbereiche
 
@@ -43,8 +45,8 @@ Der simulierte Ready-Heartbeat bestätigt nur das laufende Simulationsprogramm.
 
 `team_mock.launch.py` ist ein separater Test unter `/mock_v1` mit synthetischen Bildern,
 Mock-Kalibrierung und Mock-Action-Servern. Die Zustandsmaschine nutzt `PickTargetArray`;
-`RobotMotionNode` und der Greiferadapter verbinden ihre Befehle mit `MoveToPose` und
-`SetGripper`. Die Livekamera-Demo nutzt weiterhin simulierte Bewegungs- und Greiferstatus.
+`RobotMotionNode` verbindet Bewegungs- und Greiferbefehle mit `MoveToPose` und
+`SetGripper`. Die Livekamera-Demo nutzt weiterhin den Mock-Backend-Modus.
 
 Vertrag, Einheiten und Mock-Testbefehle: [SCHNITTSTELLEN_V1.md](SCHNITTSTELLEN_V1.md).
 Die festen Testposen sind keine Kamera-zu-Roboter-Kalibrierung.
@@ -168,56 +170,29 @@ partielle `sensor_msgs/JointState`-Nachricht auf `/joint_states`. MoveIt und der
 `robot_state_publisher` können damit die Gelenkstellung und deren Mimic-Links
 aktualisieren. Die Skalierung folgt der Robotiq-Treiberkonvention: Rohwerte 3…230
 entsprechen 0…0,7929 rad; Werte außerhalb des nutzbaren Wegs werden begrenzt.
-Bis diese Rückmeldung, TCP, Ausrichtung und Kollisionsszene vor Ort validiert sind,
-bleiben sämtliche Bewegungsfreigaben geschlossen.
+Der Standard-PC-Launch aktiviert die Bewegungs- und Greiferadapter nach bestätigter
+Hardwarekonfiguration. Er darf erst nach Prüfung von Rückmeldung, TCP, Ausrichtung,
+Kollisionsszene und freier Arbeitszelle gestartet werden; die Softwarefreigaben
+ersetzen keine Prüfung am realen Aufbau.
 
 Der direkte `urscript_interface/script_command`-Weg wird nicht verwendet: Der UR-Treiber
 dokumentiert, dass dadurch das laufende External-Control-Programm stoppt.
 
-## Isolierter Würfel-Positionsversuch
+## Normaler Hardware-Zyklus
 
-`project_motion ur5e_cube_position_test.launch.py` startet Kameraerkennung,
-Marker-Kalibrierung, den Hardwareadapter und einen separaten manuellen Testclient.
-Zusätzlich startet der Launch standardmäßig das Dashboard (`launch_dashboard:=true`).
-Der Pick-and-Place-Automat wird nicht gestartet; der Launch erzwingt
-`enable_gripper:=false`. Die Hardware-, Bewegungs-, Sicherheits- und
-Kollisionsmodellfreigaben sind nach Betreiberbestätigung standardmäßig aktiv;
-zum Start ist weiterhin eine gültige `robot_ip` erforderlich.
-Auch nach einer erfolgreichen Kalibrierung fährt der Roboter nicht automatisch los:
-der Dashboard-Einzeltestbutton wird erst bei abgeschlossener Kalibrierung,
-aktueller Vision-Rückmeldung, verfügbarem Test-Service und sichtbarer
-`/hardware/motion/move_to_pose`-Action aktiviert. Vor der Anforderung erscheint
-eine Bestätigungsabfrage; der Testclient prüft anschließend frische Erkennung,
-Arbeitsraum und Hardwarefreigaben erneut.
+Der PC-Start verwendet standardmäßig den UR5e-Hardware- und Greiferadapter sowie die
+normale Zustandsmaschine. Zum Start sind eine gültige `robot_ip`, eine geprüfte
+Arbeitszelle und eine aktive Robotiq-URCap erforderlich. Das Dashboard fordert beim
+Start die Markerkalibrierung an. Nach aktueller Roboterfreigabe kann START den vollen
+Zyklus ausführen: Greifer öffnen, Home, Würfel suchen und greifen, zur Ablage fahren,
+Greifer öffnen und zurückfahren. Es gibt keinen separaten Einzeltest mehr.
 
-```bash
-ros2 launch project_motion ur5e_cube_position_test.launch.py \
-  robot_ip:=DEINE_UR5E_IP
-ros2 topic echo /calibration_status
-ros2 topic echo /pick_targets
-ros2 topic echo /cube_position_test_status
-```
-
-Der Dashboard-Button löst denselben `/move_to_cube_test`-Service wie ein manueller
-ROS-Aufruf aus. Während der Anfahrt schaltet der Dashboard-STOP auf
-`/stop_cube_test`; das bleibt ein Software-Abbruch und ersetzt keinen Not-Halt.
-Für Terminals ohne grafisches Display kann das Dashboard mit
-`launch_dashboard:=false` deaktiviert und der Service manuell aufgerufen werden.
-
-Das Ziel liegt standardmäßig 10 cm über der errechneten Greifpose. Die Greifpose
-selbst setzt ihre Höhe aus `work_surface_z` und `grasp_height` zusammen; die
-planare affine Kalibrierung bestimmt nur X/Y, nicht die Höhe. Der TCP soll daher
-über dem Würfel halten, nicht zugreifen. `/stop_cube_test` fordert einen
-ROS-Softwareabbruch an und ersetzt keinen Not-Halt.
-
-Roboter, Werkzeug/TCP und Zelle wurden vom Betreiber geprüft; Tischfläche und Kamerahalter
-sind nach den bestätigten Maßen modelliert. Weitere Zellenhindernisse sind nicht enthalten. Die
-Launch-Argumente `enable_hardware`, `enable_motion`, `safety_setup_confirmed` und
-`planning_scene_confirmed` stehen aufgrund der Betreiberbestätigungen standardmäßig
-auf `true`. Der Roboter fährt dadurch nicht automatisch los: Die Anfahrt erfordert
-weiterhin eine aktuelle Kalibrierung und Erkennung sowie die bewusste Bestätigung
-über den Dashboard-Einzeltestbutton. Diese dauerhaften Softwarefreigaben ersetzen
-keine erneute Kontrolle, dass die Zelle frei und der Not-Halt erreichbar ist.
+Der Bewegungsadapter sendet normale `MoveToPose`-Ziele an
+`/hardware/motion/move_to_pose`; der Greiferadapter nutzt
+`/hardware/gripper/set_state`. Die Hardwareserver prüfen ihre konfigurierten
+Freigaben, Arbeitsraum- und Kollisionsgrenzen weiterhin bei jedem Ziel. STOP bleibt
+ein Software-Stopp und ersetzt keinen Not-Halt. Vor jedem START müssen Zelle,
+Werkstück, TCP, Kalibrierplatte und Not-Halt geprüft werden.
 
 ## Nächster Ausbau für den echten Roboter
 

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>project_motion</name><version>0.1.0</version>
-  <description>Team integration scaffold for the UR5 project; mock data only.</description>
+  <description>Calibration and motion adapters for the UR pick-and-place flow.</description>
   <maintainer email="246079605+philippsuss1234@users.noreply.github.com">Robotikprojekt Team</maintainer>
   <license>TODO</license>
   <buildtool_depend>python3-setuptools</buildtool_depend>

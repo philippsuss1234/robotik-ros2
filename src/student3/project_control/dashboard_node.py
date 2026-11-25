@@ -1,11 +1,9 @@
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
 import rclpy
-from project_interfaces.action import MoveToPose
-from rclpy.action import ActionClient
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -21,24 +19,6 @@ STATUS_QOS = QoSProfile(
 )
 
 
-def cube_test_button_enabled(
-    calibration_complete,
-    vision_ready,
-    service_ready,
-    motion_server_ready,
-    request_pending,
-    motion_active,
-):
-    return (
-        calibration_complete
-        and vision_ready
-        and service_ready
-        and motion_server_ready
-        and not request_pending
-        and not motion_active
-    )
-
-
 class DashboardNode(Node):
     def __init__(self):
         super().__init__('dashboard_node')
@@ -46,19 +26,6 @@ class DashboardNode(Node):
         self.stop_client = self.create_client(Trigger, 'stop_cycle')
         self.reset_client = self.create_client(Trigger, 'reset_cycle')
         self.calibration_client = self.create_client(Trigger, 'calibrate_camera')
-        self.cube_test_client = self.create_client(
-            Trigger,
-            '/move_to_cube_test',
-        )
-        self.cube_test_stop_client = self.create_client(
-            Trigger,
-            '/stop_cube_test',
-        )
-        self.motion_server_client = ActionClient(
-            self,
-            MoveToPose,
-            '/hardware/motion/move_to_pose',
-        )
         self.create_subscription(String, 'system_state', self.state_callback, STATUS_QOS)
         self.create_subscription(String, 'error_status', self.error_callback, STATUS_QOS)
         self.create_subscription(String, 'process_message', self.message_callback, STATUS_QOS)
@@ -71,18 +38,10 @@ class DashboardNode(Node):
             STATUS_QOS,
         )
         self.create_subscription(Bool, 'vision_ready', self.vision_ready_callback, 10)
-        self.create_subscription(
-            String,
-            '/cube_position_test_status',
-            self.cube_test_status_callback,
-            10,
-        )
         self.state_text = 'UNBEKANNT'
         self.error_text = ''
         self.process_text = 'Verbinde...'
         self.calibration_text = 'Status wird erwartet...'
-        self.cube_test_status = 'Einzeltest wartet auf Kalibrierung.'
-        self.cube_test_request_pending = False
         self.robot_ready = False
         self.robot_ready_last_seen = None
         self.vision_ready = False
@@ -90,10 +49,6 @@ class DashboardNode(Node):
         self.stop_confirmed = False
         self.declare_parameter('robot_ready_timeout_sec', 1.5)
         self.declare_parameter('vision_ready_timeout_sec', 1.5)
-        self.declare_parameter('single_test_mode', False)
-        self.single_test_mode = bool(
-            self.get_parameter('single_test_mode').value
-        )
         self.calibration_future = None
         self.calibration_timer = None
 
@@ -159,11 +114,6 @@ class DashboardNode(Node):
         ):
             self.process_text = 'Kamerakalibrierung abgeschlossen.'
 
-    def cube_test_status_callback(self, msg):
-        self.cube_test_status = msg.data
-        if msg.data.startswith('REQUESTED:'):
-            self.cube_test_request_pending = False
-
     def stop_confirmed_callback(self, msg):
         self.stop_confirmed = msg.data
 
@@ -186,64 +136,6 @@ class DashboardNode(Node):
             return False
         timeout = float(self.get_parameter('vision_ready_timeout_sec').value)
         return time.monotonic() - self.vision_ready_last_seen <= timeout
-
-    def is_cube_test_active(self):
-        return self.cube_test_status.startswith(
-            ('REQUESTED:', 'STOP_REQUESTED:')
-        )
-
-    def can_request_cube_test(self):
-        return cube_test_button_enabled(
-            self.calibration_text.startswith('Abgeschlossen (affin)'),
-            self.is_vision_ready(),
-            self.cube_test_client.service_is_ready(),
-            self.motion_server_client.server_is_ready(),
-            self.cube_test_request_pending,
-            self.is_cube_test_active(),
-        )
-
-    def cube_test_waiting_status(self):
-        if not self.calibration_text.startswith('Abgeschlossen (affin)'):
-            return self.cube_test_status
-        if not self.is_vision_ready():
-            return 'Warte auf aktuelle Rückmeldung der Würfelerkennung.'
-        if not self.cube_test_client.service_is_ready():
-            return 'Warte auf den Einzeltest-Service.'
-        if not self.motion_server_client.server_is_ready():
-            return 'Warte auf /hardware/motion/move_to_pose.'
-        return self.cube_test_status
-
-    def request_cube_test(self):
-        if not self.can_request_cube_test():
-            self.process_text = (
-                'Einzeltest nicht verfügbar: Kalibrierung, Erkennung oder '
-                'Test-Service ist nicht bereit.'
-            )
-            return
-
-        self.cube_test_request_pending = True
-        try:
-            future = self.cube_test_client.call_async(Trigger.Request())
-        except RuntimeError as exc:
-            self.cube_test_request_pending = False
-            self.process_text = f'Einzeltest fehlgeschlagen: {exc}'
-            self.get_logger().error(self.process_text)
-            return
-        future.add_done_callback(self.cube_test_service_result)
-
-    def cube_test_service_result(self, future):
-        try:
-            result = future.result()
-        except Exception as exc:
-            self.cube_test_request_pending = False
-            self.process_text = f'Einzeltest fehlgeschlagen: {exc}'
-            self.get_logger().error(self.process_text)
-            return
-
-        outcome = 'angefordert' if result.success else 'abgelehnt'
-        if not result.success:
-            self.cube_test_request_pending = False
-        self.process_text = f'Einzeltest {outcome}: {result.message}'
 
     def call_trigger(self, client, label):
         if not client.service_is_ready():
@@ -275,9 +167,6 @@ class DashboardApp:
         self.ready_var = tk.StringVar(value='Roboter: NICHT FREIGEGEBEN')
         self.calibration_var = tk.StringVar(value='Kamerakalibrierung: Status wird erwartet...')
         self.vision_var = tk.StringVar(value='Würfelerkennung: keine Rückmeldung')
-        self.cube_test_status_var = tk.StringVar(
-            value='Einzeltest wartet auf Kalibrierung.'
-        )
 
         frame = ttk.Frame(self.root, padding=24)
         frame.pack(fill='both', expand=True)
@@ -294,11 +183,6 @@ class DashboardApp:
             wraplength=620,
         ).pack(pady=4)
         ttk.Label(frame, textvariable=self.message_var, wraplength=540).pack(pady=12)
-        ttk.Label(
-            frame,
-            textvariable=self.cube_test_status_var,
-            wraplength=620,
-        ).pack(pady=4)
         ttk.Label(frame, textvariable=self.error_var, foreground='red', wraplength=540).pack(pady=8)
 
         buttons = ttk.Frame(frame)
@@ -315,22 +199,6 @@ class DashboardApp:
             buttons, text='RESET', command=lambda: node.call_trigger(node.reset_client, 'RESET')
         )
         self.reset_button.grid(row=0, column=2, padx=8)
-        self.motion_test_button = ttk.Button(
-            buttons,
-            text='EINZELTEST ZUM WÜRFEL (10 cm Abstand)',
-            command=self.confirm_cube_test,
-            state=tk.DISABLED,
-        )
-        self.motion_test_button.grid(row=1, column=0, columnspan=3, pady=(12, 0))
-        ttk.Label(
-            frame,
-            text=(
-                'Vor dem Fahrbefehl erscheint eine Bestätigung. Der TCP fährt '
-                'nur zum Prüfpunkt über dem erkannten Würfel; der Greifer bleibt aus.'
-            ),
-            foreground='#8a4b00',
-            wraplength=680,
-        ).pack(pady=4)
         ttk.Label(
             frame,
             text='STOP ist nur ein Software-Stopp und kein Not-Halt.',
@@ -338,33 +206,8 @@ class DashboardApp:
         ).pack(pady=8)
         self.root.after(100, self.refresh)
 
-    def confirm_cube_test(self):
-        if not self.node.can_request_cube_test():
-            self.node.process_text = (
-                'Einzeltest nicht verfügbar: Kalibrierung, Erkennung oder '
-                'Test-Service ist nicht bereit.'
-            )
-            return
-
-        confirmed = messagebox.askyesno(
-            'Reale Einzelbewegung bestätigen',
-            'Der Roboter fährt mit höchstens 10 % Geschwindigkeit zum '
-            'Prüfpunkt 10 cm über dem aktuell erkannten Würfel. Der Greifer '
-            'bleibt unberührt. Ist der Bewegungsbereich frei und soll die '
-            'einmalige Bewegung jetzt angefordert werden?',
-            parent=self.root,
-        )
-        if confirmed:
-            self.node.request_cube_test()
-
     def stop_current_action(self):
-        if self.node.is_cube_test_active() or self.node.cube_test_request_pending:
-            self.node.call_trigger(
-                self.node.cube_test_stop_client,
-                'STOP EINZELTEST',
-            )
-        else:
-            self.node.call_trigger(self.node.stop_client, 'STOP')
+        self.node.call_trigger(self.node.stop_client, 'STOP')
 
     def refresh(self):
         robot_ready = self.node.is_robot_ready()
@@ -378,22 +221,15 @@ class DashboardApp:
             'Würfelerkennung: BEREIT' if vision_ready
             else 'Würfelerkennung: NICHT BEREIT / keine aktuelle Rückmeldung'
         )
-        self.cube_test_status_var.set(
-            f'Einzeltest: {self.node.cube_test_waiting_status()}'
-        )
         self.vision_label.configure(foreground='#26734d' if vision_ready else '#a33a32')
         self.error_var.set(self.node.error_text or 'Kein Fehler')
-        if self.node.single_test_mode:
-            self.ready_var.set('Roboter: EINZELTEST-MODUS (keine automatische Fahrt)')
-            self.ready_label.configure(foreground='#8a4b00')
-        else:
-            self.ready_var.set(
-                'Roboter: FREIGEGEBEN'
-                if robot_ready else 'Roboter: NICHT FREIGEGEBEN'
-            )
-            self.ready_label.configure(
-                foreground='#26734d' if robot_ready else '#a33a32'
-            )
+        self.ready_var.set(
+            'Roboter: FREIGEGEBEN'
+            if robot_ready else 'Roboter: NICHT FREIGEGEBEN'
+        )
+        self.ready_label.configure(
+            foreground='#26734d' if robot_ready else '#a33a32'
+        )
 
         active_states = {
             'INITIAL_GRIPPER_OPEN', 'MOVE_TO_HOME',
@@ -406,22 +242,8 @@ class DashboardApp:
             and self.node.start_client.service_is_ready() else tk.DISABLED
         )
         self.stop_button.configure(
-            text=(
-                'STOP EINZELTEST'
-                if self.node.is_cube_test_active()
-                or self.node.cube_test_request_pending
-                else 'STOP'
-            ),
-            state=tk.NORMAL if (
-                (
-                    self.node.is_cube_test_active()
-                    or self.node.cube_test_request_pending
-                )
-                and self.node.cube_test_stop_client.service_is_ready()
-            ) or (
-                self.node.state_text in active_states
-                and self.node.stop_client.service_is_ready()
-            ) else tk.DISABLED,
+            state=tk.NORMAL if self.node.state_text in active_states
+            and self.node.stop_client.service_is_ready() else tk.DISABLED,
         )
         self.reset_button.configure(
             state=tk.NORMAL if self.node.state_text in terminal_states and robot_ready
@@ -430,13 +252,6 @@ class DashboardApp:
                 self.node.state_text == 'FINISHED'
                 or self.node.stop_confirmed
             ) else tk.DISABLED
-        )
-        self.motion_test_button.configure(
-            state=(
-                tk.NORMAL
-                if self.node.can_request_cube_test()
-                else tk.DISABLED
-            )
         )
         self.root.after(100, self.refresh)
 
