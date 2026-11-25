@@ -70,6 +70,7 @@ def goal(mock_mode=False, velocity_scaling=0.1):
         {"hardware_enabled": False},
         {"motion_enabled": False},
         {"safety_setup_confirmed": False},
+        {"planning_scene_confirmed": False},
         {"workspace_bounds": ()},
     ],
 )

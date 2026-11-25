@@ -32,8 +32,9 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             'planning_scene_confirmed',
-            default_value='false',
+            default_value='true',
             choices=boolean_choices,
+            description='Collision geometry was checked and confirmed on the real setup.',
         ),
         DeclareLaunchArgument(
             'enable_gripper',

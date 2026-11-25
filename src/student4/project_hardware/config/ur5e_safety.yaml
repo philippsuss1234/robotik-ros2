@@ -3,7 +3,7 @@
     hardware_enabled: false
     motion_enabled: false
     safety_setup_confirmed: false
-    planning_scene_confirmed: false
+    planning_scene_confirmed: true
     robot_frame_id: base_link
     planning_group: ur_manipulator
     end_effector_link: tool_tcp

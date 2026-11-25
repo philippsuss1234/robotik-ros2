@@ -148,9 +148,9 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             "planning_scene_confirmed",
-            default_value="false",
+            default_value="true",
             choices=["true", "false"],
-            description="Explicit acknowledgment that robot, tool, and environment collision geometry is valid.",
+            description="Collision geometry was checked and confirmed on the real setup.",
         ),
         DeclareLaunchArgument("robot_ip", default_value=""),
         DeclareLaunchArgument(

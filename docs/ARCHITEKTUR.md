@@ -98,14 +98,16 @@ ros2 launch project_hardware ur5e_hardware.launch.py
 ```
 
 Verbindung zum realen Treiber und Bewegungsfreigabe sind standardmäßig aus. Selbst bei
-gestartetem Treiber werden Ziele abgelehnt, bis Hardware-, Bewegungs-, Sicherheits- und
-Kollisionsmodellfreigabe explizit aktiviert sind. Die in `config/ur5e_safety.yaml`
+gestartetem Treiber werden Ziele abgelehnt, bis Hardware-, Bewegungs- und
+Sicherheitsfreigabe explizit aktiviert sind. Die Kollisionsgeometrie wurde vom Betreiber
+am realen Aufbau geprüft und bestätigt; deshalb ist nur diese Freigabe voreingestellt.
+Die in `config/ur5e_safety.yaml`
 eingetragenen Arbeitsraumgrenzen (X −0,060…0,265 m, Y 0,200…0,660 m,
 Z −0,095…0,200 m) wurden vom Betreiber als passend für den realen Roboter bestätigt,
 hier aber nicht am Aufbau verifiziert. Vor jedem Bewegungsauftrag fügt der Motion-Server
 eine horizontale Kollisionsfläche bei Z = −0,095 m in `base_link` in MoveIt ein und
 lehnt Ziele ab, deren Toleranzbereich diese Fläche berührt. Die Fläche bildet den Tisch
-als unendlich in X/Y ab; Lage und Achse müssen vor Ort geprüft werden. Sie bildet keine
+als unendlich in X/Y ab; Lage und Achse wurden vor Ort bestätigt. Sie bildet keine
 Tischkanten oder sonstigen Zellenhindernisse ab. Der Kameraständer wird zusätzlich als
 Zylinder mit 10 mm Durchmesser bei X = 0,3235 m, Y = 0,508 m und Z = −0,095…0,570 m
 modelliert. Er liegt außerhalb der TCP-X-Grenze, bleibt aber als mögliches Hindernis für
@@ -113,13 +115,13 @@ Roboterarmelemente in der Szene. Der 10-mm-Halter ist mit einem vertikalen Absch
 Z = 0,645 m und einem X-parallelen Abschnitt bei Y = 0,508 m zur Kamera modelliert.
 Das Kameragehäuse ist zusätzlich als achsparalleler Würfel mit 100 mm Kantenlänge bei
 X = 0,112 m, Y = 0,555 m, Z = 0,645 m modelliert. Der Sockel ist laut Betreiber in den
-Tisch integriert. Die reale Kollisionsszene muss dennoch vor Ort geprüft werden. Die
-Geschwindigkeitsskalierung ist auf höchstens
+Tisch integriert. Die bestätigte Kollisionsszene bildet keine Tischkanten oder sonstigen
+nicht modellierten Zellenhindernisse ab. Die Geschwindigkeitsskalierung ist auf höchstens
 10 %, die Beschleunigungsskalierung weiterhin auf höchstens 5 % begrenzt.
-Das sind Software-Sperren, kein Sicherheits- oder Not-Halt-System. UR5e, TCP/Greifer,
-Arbeitsraum, Kollisionsgeometrie, Controller und Stop-Verhalten sind noch nicht am Aufbau
-validiert. Die Freigaben dürfen erst nach gemeinsamer Prüfung des realen Aufbaus geändert
-werden. Der offizielle Treiber erfordert außerdem das External-Control-URCap und einen
+Das sind Software-Sperren, kein Sicherheits- oder Not-Halt-System. Die Kollisionsgeometrie
+ist am Aufbau bestätigt; die getrennten Hardware-, Bewegungs- und Sicherheitsfreigaben
+bleiben standardmäßig geschlossen. Der offizielle Treiber erfordert außerdem das
+External-Control-URCap und einen
 passenden Remote-Control-/Controller-Aufbau auf dem Teach-Pendant.
 
 Der optionale Action-Server `robotiq_2f85_urcap_server`
@@ -199,13 +201,13 @@ planare affine Kalibrierung bestimmt nur X/Y, nicht die Höhe. Der TCP soll dahe
 über dem Würfel halten, nicht zugreifen. `/stop_cube_test` fordert einen
 ROS-Softwareabbruch an und ersetzt keinen Not-Halt.
 
-Vor echter Bewegung müssen Roboter, Werkzeug/TCP, Zelle und die Kollisionsszene vor Ort
-geprüft und die Hardware-/Bewegungsfreigaben ausdrücklich gesetzt werden. Tischfläche
-und Kameraständer sind nach den angegebenen Maßen modelliert; die Kollisionsszene ist noch
-nicht vor Ort bestätigt und weitere Zellenhindernisse sind nicht enthalten. Deshalb bleibt der reale
-Bewegungsversuch weiterhin gesperrt. Die Launch-Argumente `enable_hardware`,
-`enable_motion`, `safety_setup_confirmed` und `planning_scene_confirmed` stehen
-standardmäßig auf `false`.
+Vor echter Bewegung müssen Roboter, Werkzeug/TCP und Zelle geprüft und die Hardware-,
+Bewegungs- und Sicherheitsfreigaben ausdrücklich gesetzt werden. Tischfläche und
+Kamerahalter sind nach den angegebenen Maßen modelliert und die Kollisionsgeometrie wurde
+am realen Aufbau bestätigt; weitere Zellenhindernisse sind nicht enthalten. Die
+Launch-Argumente `enable_hardware`, `enable_motion` und `safety_setup_confirmed` stehen
+standardmäßig auf `false`. `planning_scene_confirmed` ist aufgrund der Bestätigung
+standardmäßig `true`.
 
 ## Nächster Ausbau für den echten Roboter
 
