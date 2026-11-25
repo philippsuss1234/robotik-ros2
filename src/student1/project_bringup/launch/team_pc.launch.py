@@ -48,7 +48,7 @@ def generate_launch_description():
         DeclareLaunchArgument("workspace_z_max", default_value="0.200"),
         DeclareLaunchArgument("work_surface_z", default_value="-0.095"),
         DeclareLaunchArgument("grasp_height", default_value="0.02"),
-        DeclareLaunchArgument("marker_rgb_tolerance", default_value="15"),
+        DeclareLaunchArgument("marker_rgb_tolerance", default_value="20"),
         DeclareLaunchArgument("marker_min_area_px", default_value="25"),
     ]
     marker_points_mm = {

@@ -123,7 +123,7 @@ Wichtige Argumente:
 | grasp_height | 0.02 | Greifpose über der Arbeitsfläche, Meter |
 | marker_<farbe>_x_mm/y_mm | Werte siehe Tabelle unten | Gemessene X/Y-Koordinaten der Markierung im Roboterframe, Millimeter |
 | marker_<farbe>_r/g/b | Werte siehe Tabelle unten | Gemessener RGB-Wert der jeweiligen Farbfläche (0–255) |
-| marker_rgb_tolerance | 15 | Zulässige Abweichung je RGB-Kanal |
+| marker_rgb_tolerance | 20 | Zulässige Abweichung je RGB-Kanal |
 | marker_min_area_px | 25 | Mindestfläche einer Farbkomponente im Bild |
 
 ## Tatsächliche Schnittstellen dieses Aufbaus
@@ -148,7 +148,7 @@ gültigen Score und behält dessen Präzision bei.
 
 Beim Start des Dashboards fordert der Dashboard-Node genau eine Kalibrierung an. Der
 Kalibrier-Node sucht daraufhin im Kamerabild automatisch die roten, grünen, blauen,
-türkisen und gelben Farbfelder. Für jedes Feld wird eine RGB-Box mit ±15 je Kanal
+türkisen und gelben Farbfelder. Für jedes Feld wird eine RGB-Box mit ±20 je Kanal
 verwendet. Sobald alle fünf sichtbar sind, berechnet er daraus eine affine planare
 Pixel-zu-Roboter-Abbildung mit allen fünf Korrespondenzen. Bis dahin veröffentlicht er keine Greifziele. Nach erfolgreicher
 Kalibrierung wird sie nicht bei weiteren Bildern neu berechnet. Ein Neustart des Dashboards

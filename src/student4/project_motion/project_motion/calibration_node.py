@@ -111,7 +111,7 @@ class CalibrationNode(Node):
             )
         calculate_affine_transform(self.robot_points, self.robot_points)
 
-        self.declare_parameter("marker_rgb_tolerance", 15)
+        self.declare_parameter("marker_rgb_tolerance", 20)
         self.declare_parameter("marker_min_area_px", 25)
         self.marker_rgb_tolerance = int(
             self.get_parameter("marker_rgb_tolerance").value

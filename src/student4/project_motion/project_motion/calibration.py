@@ -26,7 +26,6 @@ def validate_rgb_colors(rgb_colors, rgb_tolerance):
     if not 0 <= rgb_tolerance <= 255:
         raise ValueError("RGB-Toleranz muss zwischen 0 und 255 liegen.")
 
-    color_ranges = {}
     for name, color in rgb_colors.items():
         values = np.asarray(color, dtype=np.float64)
         if (
@@ -36,19 +35,6 @@ def validate_rgb_colors(rgb_colors, rgb_tolerance):
             or not np.all((0 <= values) & (values <= 255))
         ):
             raise ValueError(f"RGB-Werte für {name} müssen ganze Zahlen von 0 bis 255 sein.")
-        lower = np.maximum(values - rgb_tolerance, 0)
-        upper = np.minimum(values + rgb_tolerance, 255)
-        color_ranges[name] = (lower, upper)
-
-    names = tuple(color_ranges)
-    for index, name in enumerate(names):
-        lower, upper = color_ranges[name]
-        for other_name in names[index + 1:]:
-            other_lower, other_upper = color_ranges[other_name]
-            if np.all(np.maximum(lower, other_lower) <= np.minimum(upper, other_upper)):
-                raise ValueError(
-                    f"RGB-Toleranzbereiche für {name} und {other_name} überschneiden sich."
-                )
 
 
 def detect_color_markers(frame, rgb_colors, rgb_tolerance, min_area):
@@ -60,15 +46,26 @@ def detect_color_markers(frame, rgb_colors, rgb_tolerance, min_area):
     validate_rgb_colors(rgb_colors, rgb_tolerance)
 
     rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    rgb_frame_int = rgb_frame.astype(np.int32)
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
     centers = {}
     max_area = frame.shape[0] * frame.shape[1] * 0.1
+    names = tuple(rgb_colors)
+    marker_labels = np.full(frame.shape[:2], -1, dtype=np.int8)
+    nearest_distances = np.full(frame.shape[:2], np.inf, dtype=np.float64)
 
-    for name, color in rgb_colors.items():
-        sample = np.asarray(color, dtype=np.int16)
+    for marker_index, color in enumerate(rgb_colors.values()):
+        sample = np.asarray(color, dtype=np.int32)
         lower = np.maximum(sample - rgb_tolerance, 0).astype(np.uint8)
         upper = np.minimum(sample + rgb_tolerance, 255).astype(np.uint8)
-        mask = cv2.inRange(rgb_frame, lower, upper)
+        candidate = cv2.inRange(rgb_frame, lower, upper) > 0
+        distances = np.sum((rgb_frame_int - sample) ** 2, axis=2)
+        closer = candidate & (distances < nearest_distances)
+        marker_labels[closer] = marker_index
+        nearest_distances[closer] = distances[closer]
+
+    for marker_index, name in enumerate(names):
+        mask = np.where(marker_labels == marker_index, 255, 0).astype(np.uint8)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
         count, _, stats, component_centers = cv2.connectedComponentsWithStats(mask, 8)
         candidates = [

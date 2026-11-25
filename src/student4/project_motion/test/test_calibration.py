@@ -12,11 +12,11 @@ from project_motion.calibration import (
 
 
 MARKER_RGB = {
-    "red": (150, 65, 50),
-    "green": (100, 140, 80),
-    "blue": (50, 65, 130),
-    "turquoise": (55, 110, 150),
-    "yellow": (180, 180, 80),
+    "red": (180, 85, 63),
+    "green": (115, 160, 100),
+    "blue": (65, 85, 140),
+    "turquoise": (65, 120, 170),
+    "yellow": (200, 200, 90),
 }
 ROBOT_POINTS = {
     "red": (-0.0032, 0.631),
@@ -78,7 +78,7 @@ def test_image_to_bgr_handles_row_padding_and_channel_order(
 
 def test_detects_five_rgb_markers():
     centers = detect_color_markers(
-        calibration_image(), MARKER_RGB, 10, 25
+        calibration_image(), MARKER_RGB, 20, 25
     )
 
     assert set(centers) == set(ROBOT_POINTS)
@@ -99,7 +99,7 @@ def test_affine_calibration_maps_five_rgb_markers_to_robot_points():
 
 def test_calibration_waits_when_a_color_marker_is_missing():
     centers = detect_color_markers(
-        calibration_image(with_yellow=False), MARKER_RGB, 10, 25
+        calibration_image(with_yellow=False), MARKER_RGB, 20, 25
     )
 
     assert set(centers) == {"red", "green", "blue", "turquoise"}
@@ -138,15 +138,20 @@ def test_rgb_tolerance_is_applied_per_channel():
     assert outside == {}
 
 
-def test_rgb_color_ranges_must_not_overlap():
-    with pytest.raises(ValueError, match="überschneiden sich"):
-        detect_color_markers(
-            calibration_image(),
-            {"red": (100, 100, 100), "green": (115, 115, 115),
-             "blue": MARKER_RGB["blue"], "turquoise": MARKER_RGB["turquoise"]},
-            10,
-            25,
-        )
+def test_overlapping_rgb_ranges_assign_pixels_to_nearest_reference():
+    image = np.full((64, 64, 3), 255, dtype=np.uint8)
+    overlap_rgb = np.asarray((65, 102, 155), dtype=np.uint8)
+    cv2.circle(image, (30, 30), 7, tuple(int(value) for value in overlap_rgb[::-1]), -1)
+
+    centers = detect_color_markers(
+        image,
+        {"blue": MARKER_RGB["blue"], "turquoise": MARKER_RGB["turquoise"]},
+        20,
+        25,
+    )
+
+    assert set(centers) == {"blue"}
+    assert centers["blue"] == pytest.approx((30.0, 30.0), abs=0.1)
 
 
 def test_transform_rejects_points_on_the_projective_horizon():
