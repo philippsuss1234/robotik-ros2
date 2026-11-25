@@ -34,7 +34,7 @@ def generate_launch_description():
         DeclareLaunchArgument("workspace_z_max", default_value="0.200"),
         DeclareLaunchArgument("work_surface_z", default_value="-0.095"),
         DeclareLaunchArgument("grasp_height", default_value="0.02"),
-        DeclareLaunchArgument("marker_rgb_tolerance", default_value="10"),
+        DeclareLaunchArgument("marker_rgb_tolerance", default_value="15"),
         DeclareLaunchArgument("marker_min_area_px", default_value="25"),
     ]
     marker_points_mm = {
@@ -45,11 +45,11 @@ def generate_launch_description():
         "yellow": (199.2, 631.0),
     }
     marker_rgb = {
-        "red": (150, 65, 50),
-        "green": (100, 140, 80),
-        "blue": (50, 65, 130),
-        "turquoise": (55, 110, 150),
-        "yellow": (180, 180, 80),
+        "red": (180, 85, 63),
+        "green": (115, 160, 100),
+        "blue": (65, 85, 140),
+        "turquoise": (65, 120, 170),
+        "yellow": (200, 200, 90),
     }
     for name, (x_mm, y_mm) in marker_points_mm.items():
         arguments.extend([

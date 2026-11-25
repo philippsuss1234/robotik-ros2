@@ -116,7 +116,7 @@ Wichtige Argumente:
 | grasp_height | 0.02 | Greifpose über der Arbeitsfläche, Meter |
 | marker_<farbe>_x_mm/y_mm | Werte siehe Tabelle unten | Gemessene X/Y-Koordinaten der Markierung im Roboterframe, Millimeter |
 | marker_<farbe>_r/g/b | Werte siehe Tabelle unten | Gemessener RGB-Wert der jeweiligen Farbfläche (0–255) |
-| marker_rgb_tolerance | 10 | Zulässige Abweichung je RGB-Kanal |
+| marker_rgb_tolerance | 15 | Zulässige Abweichung je RGB-Kanal |
 | marker_min_area_px | 25 | Mindestfläche einer Farbkomponente im Bild |
 
 ## Tatsächliche Schnittstellen dieses Aufbaus
@@ -141,7 +141,7 @@ gültigen Score und behält dessen Präzision bei.
 
 Beim Start des Dashboards fordert der Dashboard-Node genau eine Kalibrierung an. Der
 Kalibrier-Node sucht daraufhin im Kamerabild automatisch die roten, grünen, blauen,
-türkisen und gelben Farbfelder. Für jedes Feld wird eine RGB-Box mit ±10 je Kanal
+türkisen und gelben Farbfelder. Für jedes Feld wird eine RGB-Box mit ±15 je Kanal
 verwendet. Sobald alle fünf sichtbar sind, berechnet er daraus eine affine planare
 Pixel-zu-Roboter-Abbildung mit allen fünf Korrespondenzen. Bis dahin veröffentlicht er keine Greifziele. Nach erfolgreicher
 Kalibrierung wird sie nicht bei weiteren Bildern neu berechnet. Ein Neustart des Dashboards
@@ -161,11 +161,11 @@ Koordinaten und RGB-Werte lassen sich über `marker_<farbe>_x_mm`,
 
 | Farbfeld | X (mm) | Y (mm) | RGB |
 |---|---:|---:|---|
-| rot | -3.2 | 631 | (150, 65, 50) |
-| grün | 36 | 631 | (100, 140, 80) |
-| blau | 76.3 | 631 | (50, 65, 130) |
-| türkis | -51 | 404 | (55, 110, 150) |
-| gelb | 199.2 | 631 | (180, 180, 80) |
+| rot | -3.2 | 631 | (180, 85, 63) |
+| grün | 36 | 631 | (115, 160, 100) |
+| blau | 76.3 | 631 | (65, 85, 140) |
+| türkis | -51 | 404 | (65, 120, 170) |
+| gelb | 199.2 | 631 | (200, 200, 90) |
 
 Die Arbeitsfläche liegt im `base_link` bei `Z = -0.095 m` (−95 mm). PickTargets erhalten
 standardmäßig `Z = work_surface_z + grasp_height = -0.075 m`, also 20 mm über der Fläche.
