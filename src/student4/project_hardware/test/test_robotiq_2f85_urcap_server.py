@@ -3,6 +3,15 @@ import threading
 
 import pytest
 
+import rclpy
+from rclpy.parameter import Parameter
+from sensor_msgs.msg import JointState
+
+from project_hardware.robotiq_2f85_urcap_server import (
+    GRIPPER_JOINT_NAME,
+    Robotiq2F85UrCapServer,
+    raw_position_to_joint_position,
+)
 from project_hardware.robotiq_urcap_client import RobotiqUrCapClient
 
 
@@ -69,3 +78,60 @@ def test_urcap_client_rejects_malformed_read_response():
         with pytest.raises(ValueError, match="non-integer"):
             client.get_var("POS")
     fake.finish()
+
+
+@pytest.mark.parametrize(
+    ("raw_position", "expected_joint_position"),
+    [
+        (0, 0.0),
+        (3, 0.0),
+        (116, 0.394704),
+        (230, 0.7929),
+        (255, 0.7929),
+    ],
+)
+def test_urcap_position_is_converted_to_robotiq_joint_angle(
+    raw_position,
+    expected_joint_position,
+):
+    assert raw_position_to_joint_position(raw_position) == pytest.approx(
+        expected_joint_position,
+        abs=1e-6,
+    )
+
+
+@pytest.mark.parametrize("raw_position", [-1, 256])
+def test_urcap_position_conversion_rejects_out_of_range_values(raw_position):
+    with pytest.raises(ValueError, match="invalid position"):
+        raw_position_to_joint_position(raw_position)
+
+
+def test_active_gripper_position_is_published_for_robot_state():
+    fake = FakeUrCap(["STA 3", "FLT 0", "POS 116"])
+    was_initialized = rclpy.ok()
+    if not was_initialized:
+        rclpy.init()
+
+    node = Robotiq2F85UrCapServer()
+    received = []
+    node.create_subscription(JointState, "/joint_states", received.append, 10)
+    node.set_parameters([
+        Parameter("hardware_enabled", value=True),
+        Parameter("gripper_enabled", value=True),
+        Parameter("robot_ip", value="127.0.0.1"),
+        Parameter("port", value=fake.port),
+    ])
+    try:
+        for _ in range(10):
+            if received:
+                break
+            rclpy.spin_once(node, timeout_sec=0.1)
+
+        assert received
+        assert received[0].name == [GRIPPER_JOINT_NAME]
+        assert received[0].position == pytest.approx([0.394704], abs=1e-6)
+    finally:
+        node.destroy_node()
+        fake.finish()
+        if not was_initialized:
+            rclpy.shutdown()

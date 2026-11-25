@@ -264,7 +264,7 @@ class VisionMotionPlanner(Node):
         super().__init__("vision_motion_planner")
         self.declare_parameter("robot_frame_id", "base_link")
         self.declare_parameter("planning_group", "ur_manipulator")
-        self.declare_parameter("end_effector_link", "tool0")
+        self.declare_parameter("end_effector_link", "tool_tcp")
         self.declare_parameter("allow_mock_targets", False)
         self.declare_parameter("minimum_confidence", 0.70)
         self.declare_parameter("max_target_age_sec", 2.0)

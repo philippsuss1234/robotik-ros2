@@ -6,8 +6,28 @@
     planning_scene_confirmed: false
     robot_frame_id: base_link
     planning_group: ur_manipulator
-    end_effector_link: tool0
-    workspace_bounds: []
+    end_effector_link: tool_tcp
+    workspace_bounds:
+      - -0.060
+      - 0.265
+      - 0.200
+      - 0.660
+      - -0.095
+      - 0.200
+    table_plane_z: -0.095
+    camera_stand_x: 0.3235
+    camera_stand_y: 0.508
+    camera_stand_diameter: 0.01
+    camera_stand_z_min: -0.095
+    camera_stand_z_max: 0.570
+    camera_housing_center:
+      - 0.112
+      - 0.555
+      - 0.645
+    camera_housing_size:
+      - 0.100
+      - 0.100
+      - 0.100
     max_velocity_scaling: 0.1
     acceleration_scaling: 0.05
     position_tolerance_m: 0.005

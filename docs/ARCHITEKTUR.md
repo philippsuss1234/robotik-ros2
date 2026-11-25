@@ -99,8 +99,22 @@ ros2 launch project_hardware ur5e_hardware.launch.py
 
 Verbindung zum realen Treiber und Bewegungsfreigabe sind standardmäßig aus. Selbst bei
 gestartetem Treiber werden Ziele abgelehnt, bis Hardware-, Bewegungs-, Sicherheits- und
-Kollisionsmodellfreigabe explizit aktiviert sind und gemessene `workspace_bounds` in
-`config/ur5e_safety.yaml` gesetzt sind. Die Geschwindigkeitsskalierung ist auf höchstens
+Kollisionsmodellfreigabe explizit aktiviert sind. Die in `config/ur5e_safety.yaml`
+eingetragenen Arbeitsraumgrenzen (X −0,060…0,265 m, Y 0,200…0,660 m,
+Z −0,095…0,200 m) wurden vom Betreiber als passend für den realen Roboter bestätigt,
+hier aber nicht am Aufbau verifiziert. Vor jedem Bewegungsauftrag fügt der Motion-Server
+eine horizontale Kollisionsfläche bei Z = −0,095 m in `base_link` in MoveIt ein und
+lehnt Ziele ab, deren Toleranzbereich diese Fläche berührt. Die Fläche bildet den Tisch
+als unendlich in X/Y ab; Lage und Achse müssen vor Ort geprüft werden. Sie bildet keine
+Tischkanten oder sonstigen Zellenhindernisse ab. Der Kameraständer wird zusätzlich als
+Zylinder mit 10 mm Durchmesser bei X = 0,3235 m, Y = 0,508 m und Z = −0,095…0,570 m
+modelliert. Er liegt außerhalb der TCP-X-Grenze, bleibt aber als mögliches Hindernis für
+Roboterarmelemente in der Szene. Der 10-mm-Halter ist mit einem vertikalen Abschnitt bis
+Z = 0,645 m und einem X-parallelen Abschnitt bei Y = 0,508 m zur Kamera modelliert.
+Das Kameragehäuse ist zusätzlich als achsparalleler Würfel mit 100 mm Kantenlänge bei
+X = 0,112 m, Y = 0,555 m, Z = 0,645 m modelliert. Der Sockel ist laut Betreiber in den
+Tisch integriert. Die reale Kollisionsszene muss dennoch vor Ort geprüft werden. Die
+Geschwindigkeitsskalierung ist auf höchstens
 10 %, die Beschleunigungsskalierung weiterhin auf höchstens 5 % begrenzt.
 Das sind Software-Sperren, kein Sicherheits- oder Not-Halt-System. UR5e, TCP/Greifer,
 Arbeitsraum, Kollisionsgeometrie, Controller und Stop-Verhalten sind noch nicht am Aufbau
@@ -135,16 +149,70 @@ für den UR5e sind Baseline 12.12.718, PolyScope 74.20.309, Controller 71.7.49,
 Firmware 43.10.113 und Platform 0.1.1. Die URCap-Version selbst ist noch nicht
 bekannt und die Kombination ist nicht am Gerät getestet.
 
+Für den UR5e-Hardwarestack wird die offizielle `robotiq_description`-Geometrie in
+die URDF eingebunden. Der zusätzliche feste MoveIt-Link `tool_tcp` liegt laut
+Betreiberangabe 179 mm auf der lokalen −Z-Achse des Flansches; seine Achsen sind
+im Modell parallel zu den Flanschachsen. Planungsgruppe, Motion-Server und
+Vision-Planer verwenden diesen Link als Ziel. Das Robotiq-Modell
+ist um 180° um X gedreht, damit seine Finger in Richtung −Z zeigen. Diese
+Montageorientierung ist eine Modellannahme und muss am realen Aufbau geprüft werden.
+Die Gripper-`ros2_control`-Schnittstelle ist absichtlich nicht in den UR-Treiber
+eingebunden. Stattdessen liest der URCap-Action-Server bei `enable_gripper:=true`
+den gemessenen `POS`-Wert und veröffentlicht das linke Knöchelgelenk periodisch als
+partielle `sensor_msgs/JointState`-Nachricht auf `/joint_states`. MoveIt und der
+`robot_state_publisher` können damit die Gelenkstellung und deren Mimic-Links
+aktualisieren. Die Skalierung folgt der Robotiq-Treiberkonvention: Rohwerte 3…230
+entsprechen 0…0,7929 rad; Werte außerhalb des nutzbaren Wegs werden begrenzt.
+Bis diese Rückmeldung, TCP, Ausrichtung und Kollisionsszene vor Ort validiert sind,
+bleiben sämtliche Bewegungsfreigaben geschlossen.
+
 Der direkte `urscript_interface/script_command`-Weg wird nicht verwendet: Der UR-Treiber
 dokumentiert, dass dadurch das laufende External-Control-Programm stoppt.
+
+## Isolierter Würfel-Positionsversuch
+
+`project_motion ur5e_cube_position_test.launch.py` startet Kameraerkennung,
+Marker-Kalibrierung, den Hardwareadapter und einen separaten manuellen Testclient.
+Der Pick-and-Place-Automat wird nicht gestartet; der Launch erzwingt
+`enable_gripper:=false`. Hardware und Bewegung bleiben standardmäßig gesperrt.
+Auch nach einer erfolgreichen Kalibrierung fährt der Roboter nicht automatisch los:
+erst nach bewusster Bedieneranforderung wird genau ein `MoveToPose`-Ziel gesendet.
+
+```bash
+ros2 launch project_motion ur5e_cube_position_test.launch.py
+ros2 service call /calibrate_camera std_srvs/srv/Trigger "{}"
+ros2 topic echo /calibration_status
+ros2 topic echo /pick_targets
+```
+
+Nach bestätigter realer Fünfpunktkalibrierung und frischer, nicht-mock Erkennung
+kann der Einzelversuch angefordert werden:
+
+```bash
+ros2 service call /move_to_cube_test std_srvs/srv/Trigger "{}"
+ros2 topic echo /cube_position_test_status
+```
+
+Das Ziel liegt standardmäßig 10 cm über der errechneten Greifpose. Die Greifpose
+selbst setzt ihre Höhe aus `work_surface_z` und `grasp_height` zusammen; die
+planare affine Kalibrierung bestimmt nur X/Y, nicht die Höhe. Der TCP soll daher
+über dem Würfel halten, nicht zugreifen. `/stop_cube_test` fordert einen
+ROS-Softwareabbruch an und ersetzt keinen Not-Halt.
+
+Vor echter Bewegung müssen Roboter, Werkzeug/TCP, Zelle und die Kollisionsszene vor Ort
+geprüft und die Hardware-/Bewegungsfreigaben ausdrücklich gesetzt werden. Tischfläche
+und Kameraständer sind nach den angegebenen Maßen modelliert; die Kollisionsszene ist noch
+nicht vor Ort bestätigt und weitere Zellenhindernisse sind nicht enthalten. Deshalb bleibt der reale
+Bewegungsversuch weiterhin gesperrt. Die Launch-Argumente `enable_hardware`,
+`enable_motion`, `safety_setup_confirmed` und `planning_scene_confirmed` stehen
+standardmäßig auf `false`.
 
 ## Nächster Ausbau für den echten Roboter
 
 Kamera → Erkennung → kalibrierte Positionsberechnung → Ablaufsteuerung → echte Bewegung und Greifer.
 
 Offen sind insbesondere die Prüfung der Fünfpunktkalibrierung am realen Aufbau, Roboterframe
-und TCP, validierte Greifposen,
-Ablage/Home, tatsächliche Hardware-Rückmeldungen und die gemeinsame Erprobung im Labor.
+und TCP, validierte Greifposen, Ablage/Home und die gemeinsame Erprobung im Labor.
 Falls PC und Pi gemeinsam ROS-Nodes ausführen sollen, wird deren DDS-Verbindung separat geprüft.
 Der vorhandene SSH-Zugriff und lokale Tests weisen diese Netzwerkkommunikation nicht nach.
 

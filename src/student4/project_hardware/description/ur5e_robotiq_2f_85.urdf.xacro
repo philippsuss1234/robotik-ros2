@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="ur5e">
+  <xacro:include filename="$(find ur_robot_driver)/urdf/ur.urdf.xacro"/>
+  <xacro:include filename="$(find robotiq_description)/urdf/robotiq_2f_85_macro.urdf.xacro"/>
+  <xacro:include filename="$(find robotiq_description)/urdf/ur_to_robotiq_adapter.urdf.xacro"/>
+
+  <xacro:ur_to_robotiq prefix="" connected_to="flange"/>
+
+  <xacro:robotiq_gripper
+    name="RobotiqGripperHardwareInterface"
+    prefix=""
+    parent="gripper_mount_link"
+    include_ros2_control="false">
+    <origin xyz="0 0 0" rpy="3.141592653589793 0 0"/>
+  </xacro:robotiq_gripper>
+
+  <link name="tool_tcp"/>
+  <joint name="flange_tool_tcp" type="fixed">
+    <parent link="flange"/>
+    <child link="tool_tcp"/>
+    <origin xyz="0 0 -0.179" rpy="0 0 0"/>
+  </joint>
+</robot>

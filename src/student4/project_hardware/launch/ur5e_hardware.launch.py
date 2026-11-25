@@ -38,13 +38,18 @@ def launch_components(context):
                     "use_mock_hardware": "false",
                     "launch_rviz": "false",
                     "launch_dashboard_client": "false",
+                    "description_launchfile": PathJoinSubstitution([
+                        FindPackageShare("project_hardware"),
+                        "launch",
+                        "ur5e_description.launch.py",
+                    ]),
                 }.items(),
             ),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(PathJoinSubstitution([
-                    FindPackageShare("ur_moveit_config"),
+                    FindPackageShare("project_hardware"),
                     "launch",
-                    "ur_moveit.launch.py",
+                    "ur5e_moveit.launch.py",
                 ])),
                 launch_arguments={
                     "ur_type": "ur5e",

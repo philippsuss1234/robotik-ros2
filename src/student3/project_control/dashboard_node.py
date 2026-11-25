@@ -158,7 +158,7 @@ class DashboardApp:
         self.node = node
         self.root = tk.Tk()
         self.root.title('UR5 Pick-and-Place')
-        self.root.geometry('700x420')
+        self.root.geometry('760x480')
         self.root.protocol('WM_DELETE_WINDOW', self.close)
 
         self.state_var = tk.StringVar(value='UNBEKANNT')
@@ -199,8 +199,26 @@ class DashboardApp:
             buttons, text='RESET', command=lambda: node.call_trigger(node.reset_client, 'RESET')
         )
         self.reset_button.grid(row=0, column=2, padx=8)
+        self.motion_test_button = ttk.Button(
+            buttons,
+            text='EINZELTEST ZUM WÜRFEL (GESPERRT)',
+            state=tk.DISABLED,
+        )
+        self.motion_test_button.grid(row=1, column=0, columnspan=3, pady=(12, 0))
         ttk.Label(
-            frame, text='STOP ist nur ein Software-Stopp und kein Not-Halt.', foreground='#8a4b00'
+            frame,
+            text=(
+                'Einzeltest gesperrt: Werkzeugorientierung (Rx/Ry/Rz) und '
+                'Hardware-Testpfad müssen zuerst geprüft und freigegeben werden. '
+                'Kein Greifer-Test.'
+            ),
+            foreground='#8a4b00',
+            wraplength=680,
+        ).pack(pady=4)
+        ttk.Label(
+            frame,
+            text='STOP ist nur ein Software-Stopp und kein Not-Halt.',
+            foreground='#8a4b00',
         ).pack(pady=8)
         self.root.after(100, self.refresh)
 

@@ -60,7 +60,7 @@ zur aktuellen Bildgröße passt; andernfalls verwendet der Mock die Hälfte von 
 - `header.frame_id`: Koordinatensystem aller Greifposen.
 - `is_mock`: Testdaten sind `true`; reale Daten müssen ausdrücklich `false` setzen.
 - `targets[].detection_id`, `class_id`, `confidence`: Herkunft und Qualität.
-- `targets[].grasp_pose`: von Student 4 bestimmte TCP-Greifpose in Metern und normiertem Quaternion.
+- `targets[].grasp_pose`: TCP-Greifpose im MoveIt-Link `tool_tcp`, in Metern und mit normiertem Quaternion.
 - Pose-Header und Array-Header haben denselben Frame und Zeitstempel.
 
 Reale Frames: Kamera `camera_optical_frame` (x rechts, y nach unten, z vorwärts), Roboterframe vorläufig `base_link`.
@@ -91,6 +91,10 @@ Robotiq-URCap-TCP-Protokoll (Port 63352) mit der Steuerung kommuniziert. Er nimm
 ihren Mock-Greifer; `control_mock_bridge` verwendet standardmäßig weiterhin
 `mock_mode=true`. Für eine spätere reale Einbindung kann der Parameter ausdrücklich auf
 `false` gesetzt und der Action-Name auf den Hardware-Server remappt werden.
+Wenn Hardware und Greifer aktiviert sind und der URCap aktiv sowie fehlerfrei ist,
+veröffentlicht der Server die gemessene Fingerstellung unabhängig von einem Auftrag als
+`robotiq_85_left_knuckle_joint` auf `/joint_states`; bei fehlender Rückmeldung wird
+kein neuer Gelenkwert publiziert und der Fehler protokolliert.
 
 Beide Actions liefern Fortschritt von 0 bis 1 und eine lesbare Phase.
 Erfolg erfordert den Action-Status `SUCCEEDED`, `success=true` und `error_code=OK`.

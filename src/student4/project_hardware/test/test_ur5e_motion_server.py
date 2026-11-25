@@ -5,6 +5,7 @@ from project_interfaces.action import MoveToPose
 
 from project_hardware.ur5e_motion_server import (
     MotionConfiguration,
+    make_environment_collision_scene,
     make_move_group_goal,
     validate_goal,
 )
@@ -28,8 +29,16 @@ def configuration(**overrides):
         "planning_scene_confirmed": True,
         "robot_frame_id": "base_link",
         "planning_group": "ur_manipulator",
-        "end_effector_link": "tool0",
+        "end_effector_link": "tool_tcp",
         "workspace_bounds": (-0.5, 0.5, -0.5, 0.5, 0.0, 0.8),
+        "table_plane_z": -0.095,
+        "camera_stand_x": 0.3235,
+        "camera_stand_y": 0.508,
+        "camera_stand_diameter": 0.01,
+        "camera_stand_z_min": -0.095,
+        "camera_stand_z_max": 0.570,
+        "camera_housing_center": (0.112, 0.555, 0.645),
+        "camera_housing_size": (0.1, 0.1, 0.1),
         "max_velocity_scaling": 0.1,
         "acceleration_scaling": 0.05,
         "position_tolerance_m": 0.005,
@@ -98,11 +107,84 @@ def test_valid_goal_becomes_moveit_execution_request():
     moveit_goal = make_move_group_goal(goal(), configuration())
 
     assert moveit_goal.request.group_name == "ur_manipulator"
+    assert (
+        moveit_goal.request.goal_constraints[0].position_constraints[0].link_name
+        == "tool_tcp"
+    )
+    assert (
+        moveit_goal.request.goal_constraints[0].orientation_constraints[0].link_name
+        == "tool_tcp"
+    )
     assert moveit_goal.request.max_velocity_scaling_factor == 0.1
     assert moveit_goal.request.max_acceleration_scaling_factor == 0.05
     assert moveit_goal.planning_options.plan_only is False
     assert moveit_goal.request.goal_constraints[0].position_constraints
     assert moveit_goal.request.goal_constraints[0].orientation_constraints
+
+
+def test_motion_target_must_clear_the_table_plane_by_position_tolerance():
+    request = goal()
+    request.target.pose.position.z = -0.091
+
+    with pytest.raises(ValueError, match="table plane"):
+        validate_goal(
+            request,
+            configuration(
+                workspace_bounds=(-0.5, 0.5, -0.5, 0.5, -0.2, 0.8),
+            ),
+        )
+
+
+def test_table_plane_is_added_to_moveit_scene_in_base_frame():
+    scene = make_environment_collision_scene(configuration())
+
+    assert scene.is_diff
+    assert scene.robot_state.is_diff
+    assert len(scene.world.collision_objects) == 3
+    table, camera_stand, camera_housing = scene.world.collision_objects
+    assert table.id == "infinite_table_plane"
+    assert table.header.frame_id == "base_link"
+    assert table.operation == table.ADD
+    assert list(table.planes[0].coef) == [0.0, 0.0, 1.0, 0.0]
+    assert table.plane_poses[0].position.z == pytest.approx(-0.095)
+    assert camera_stand.id == "camera_stand"
+    assert camera_stand.header.frame_id == "base_link"
+    assert camera_stand.operation == camera_stand.ADD
+    assert len(camera_stand.primitives) == 3
+    assert all(
+        primitive.type == primitive.CYLINDER
+        for primitive in camera_stand.primitives
+    )
+    expected_support_dimensions = [
+        [0.665, 0.005],
+        [0.075, 0.005],
+        [0.2115, 0.005],
+    ]
+    for primitive, expected_dimensions in zip(
+        camera_stand.primitives,
+        expected_support_dimensions,
+    ):
+        assert list(primitive.dimensions) == pytest.approx(expected_dimensions)
+    assert camera_stand.primitive_poses[0].position.x == pytest.approx(0.3235)
+    assert camera_stand.primitive_poses[0].position.y == pytest.approx(0.508)
+    assert camera_stand.primitive_poses[0].position.z == pytest.approx(0.2375)
+    assert camera_stand.primitive_poses[1].position.z == pytest.approx(0.6075)
+    horizontal_pose = camera_stand.primitive_poses[2]
+    assert horizontal_pose.position.x == pytest.approx(0.21775)
+    assert horizontal_pose.position.y == pytest.approx(0.508)
+    assert horizontal_pose.position.z == pytest.approx(0.645)
+    assert horizontal_pose.orientation.y == pytest.approx(2.0 ** -0.5)
+    assert horizontal_pose.orientation.w == pytest.approx(2.0 ** -0.5)
+    assert camera_housing.id == "camera_housing"
+    assert camera_housing.header.frame_id == "base_link"
+    assert camera_housing.operation == camera_housing.ADD
+    assert camera_housing.primitives[0].type == camera_housing.primitives[0].BOX
+    assert list(camera_housing.primitives[0].dimensions) == pytest.approx(
+        [0.1, 0.1, 0.1]
+    )
+    assert camera_housing.primitive_poses[0].position.x == pytest.approx(0.112)
+    assert camera_housing.primitive_poses[0].position.y == pytest.approx(0.555)
+    assert camera_housing.primitive_poses[0].position.z == pytest.approx(0.645)
 
 
 def test_home_joint_constraints_are_forwarded_with_the_pose_goal():
