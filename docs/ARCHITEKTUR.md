@@ -180,9 +180,10 @@ Der Pick-and-Place-Automat wird nicht gestartet; der Launch erzwingt
 `enable_gripper:=false`. Hardware und Bewegung bleiben standardmäßig gesperrt.
 Auch nach einer erfolgreichen Kalibrierung fährt der Roboter nicht automatisch los:
 der Dashboard-Einzeltestbutton wird erst bei abgeschlossener Kalibrierung,
-aktueller Vision-Rückmeldung und verfügbarem Test-Service aktiviert. Vor der
-Anforderung erscheint eine Bestätigungsabfrage; der Testclient prüft anschließend
-frische Erkennung, Arbeitsraum und Hardwarefreigaben erneut.
+aktueller Vision-Rückmeldung, verfügbarem Test-Service und sichtbarer
+`/hardware/motion/move_to_pose`-Action aktiviert. Vor der Anforderung erscheint
+eine Bestätigungsabfrage; der Testclient prüft anschließend frische Erkennung,
+Arbeitsraum und Hardwarefreigaben erneut.
 
 ```bash
 ros2 launch project_motion ur5e_cube_position_test.launch.py

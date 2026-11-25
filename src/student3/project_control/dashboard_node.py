@@ -4,6 +4,8 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 import rclpy
+from project_interfaces.action import MoveToPose
+from rclpy.action import ActionClient
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
@@ -23,6 +25,7 @@ def cube_test_button_enabled(
     calibration_complete,
     vision_ready,
     service_ready,
+    motion_server_ready,
     request_pending,
     motion_active,
 ):
@@ -30,6 +33,7 @@ def cube_test_button_enabled(
         calibration_complete
         and vision_ready
         and service_ready
+        and motion_server_ready
         and not request_pending
         and not motion_active
     )
@@ -49,6 +53,11 @@ class DashboardNode(Node):
         self.cube_test_stop_client = self.create_client(
             Trigger,
             '/stop_cube_test',
+        )
+        self.motion_server_client = ActionClient(
+            self,
+            MoveToPose,
+            '/hardware/motion/move_to_pose',
         )
         self.create_subscription(String, 'system_state', self.state_callback, STATUS_QOS)
         self.create_subscription(String, 'error_status', self.error_callback, STATUS_QOS)
@@ -188,9 +197,21 @@ class DashboardNode(Node):
             self.calibration_text.startswith('Abgeschlossen (affin)'),
             self.is_vision_ready(),
             self.cube_test_client.service_is_ready(),
+            self.motion_server_client.server_is_ready(),
             self.cube_test_request_pending,
             self.is_cube_test_active(),
         )
+
+    def cube_test_waiting_status(self):
+        if not self.calibration_text.startswith('Abgeschlossen (affin)'):
+            return self.cube_test_status
+        if not self.is_vision_ready():
+            return 'Warte auf aktuelle Rückmeldung der Würfelerkennung.'
+        if not self.cube_test_client.service_is_ready():
+            return 'Warte auf den Einzeltest-Service.'
+        if not self.motion_server_client.server_is_ready():
+            return 'Warte auf /hardware/motion/move_to_pose.'
+        return self.cube_test_status
 
     def request_cube_test(self):
         if not self.can_request_cube_test():
@@ -358,7 +379,7 @@ class DashboardApp:
             else 'Würfelerkennung: NICHT BEREIT / keine aktuelle Rückmeldung'
         )
         self.cube_test_status_var.set(
-            f'Einzeltest: {self.node.cube_test_status}'
+            f'Einzeltest: {self.node.cube_test_waiting_status()}'
         )
         self.vision_label.configure(foreground='#26734d' if vision_ready else '#a33a32')
         self.error_var.set(self.node.error_text or 'Kein Fehler')
