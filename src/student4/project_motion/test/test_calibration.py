@@ -20,9 +20,9 @@ MARKER_RGB = {
 }
 ROBOT_POINTS = {
     "red": (-0.0032, 0.631),
-    "green": (0.036, 0.631),
+    "green": (0.1709, 0.4173),
     "blue": (0.0763, 0.631),
-    "turquoise": (-0.051, 0.404),
+    "turquoise": (0.11521, 0.631),
     "yellow": (0.1992, 0.631),
 }
 IMAGE_POINTS = {

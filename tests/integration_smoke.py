@@ -125,17 +125,17 @@ def verify_team_pc_typed_flow():
             image.step = 640 * 3
             frame = np.zeros((image.height, image.width, 3), dtype=np.uint8)
             marker_rgb = {
-                'red': (180, 85, 63),
-                'green': (115, 160, 100),
-                'blue': (65, 85, 140),
-                'turquoise': (65, 120, 170),
+                'red': (175, 75, 50),
+                'green': (120, 150, 60),
+                'blue': (65, 85, 150),
+                'turquoise': (110, 190, 215),
                 'yellow': (200, 200, 90),
             }
             robot_points_m = {
                 'red': (-0.0032, 0.631),
-                'green': (0.036, 0.631),
+                'green': (0.1709, 0.4173),
                 'blue': (0.0763, 0.631),
-                'turquoise': (-0.051, 0.404),
+                'turquoise': (0.11521, 0.631),
                 'yellow': (0.1992, 0.631),
             }
             marker_positions = {

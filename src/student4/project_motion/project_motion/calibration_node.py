@@ -71,16 +71,16 @@ class CalibrationNode(Node):
         self.marker_names = ("red", "green", "blue", "turquoise", "yellow")
         default_robot_points_mm = {
             "red": (-3.2, 631.0),
-            "green": (36.0, 631.0),
+            "green": (170.9, 417.3),
             "blue": (76.3, 631.0),
-            "turquoise": (-51.0, 404.0),
+            "turquoise": (115.21, 631.0),
             "yellow": (199.2, 631.0),
         }
         default_rgb_colors = {
-            "red": (180, 85, 63),
-            "green": (115, 160, 100),
-            "blue": (65, 85, 140),
-            "turquoise": (65, 120, 170),
+            "red": (175, 75, 50),
+            "green": (120, 150, 60),
+            "blue": (65, 85, 150),
+            "turquoise": (110, 190, 215),
             "yellow": (200, 200, 90),
         }
         self.robot_points = {}
@@ -111,7 +111,7 @@ class CalibrationNode(Node):
             )
         calculate_affine_transform(self.robot_points, self.robot_points)
 
-        self.declare_parameter("marker_rgb_tolerance", 15)
+        self.declare_parameter("marker_rgb_tolerance", 20)
         self.declare_parameter("marker_min_area_px", 25)
         self.marker_rgb_tolerance = int(
             self.get_parameter("marker_rgb_tolerance").value

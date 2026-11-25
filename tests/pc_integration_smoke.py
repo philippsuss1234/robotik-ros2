@@ -124,10 +124,10 @@ def run(dashboard):
         image_path = Path(folder) / "blank frame.png"
         blank = np.full((240, 320, 3), 255, dtype=np.uint8)
         marker_rgb = {
-            "red": (180, 85, 63),
-            "green": (115, 160, 100),
-            "blue": (65, 85, 140),
-            "turquoise": (65, 120, 170),
+            "red": (175, 75, 50),
+            "green": (120, 150, 60),
+            "blue": (65, 85, 150),
+            "turquoise": (110, 190, 215),
             "yellow": (200, 200, 90),
         }
         marker_positions = {
