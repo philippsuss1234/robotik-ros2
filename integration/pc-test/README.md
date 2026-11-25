@@ -46,19 +46,25 @@ Nach der [Einrichtung](../../docs/PC_INTEGRATION.md), im Ubuntu-24.04-Terminal:
 Der Test läuft automatisch; das Dashboard wird dabei geöffnet und danach geschlossen.
 Ohne --dashboard funktioniert der Test ohne grafische Oberfläche.
 
-## Später mit eigener Kamera oder Bilddatei starten
+## Mit Hardware starten
 
-Mit Bilddatei:
+Auf einem vorbereiteten Pi/PC mit verbundener UR5e-Hardware und aktivem Robotiq-URCap:
 
-    bash integration/pc-test/start_demo.sh image_path:=/absoluter/pfad/wuerfel.jpg
+    bash integration/pc-test/start_demo.sh robot_ip:=<UR5E_CONTROLLER_IP> camera_index:=0 show_image:=true
 
-Mit angeschlossener Webcam:
+Die IP ist die des UR5e-Controllers. Nach erfolgreicher Kalibrierung startet die
+Bewegung erst mit START im Dashboard. Der Hardwaremodus ist Standard; ohne `robot_ip`
+bricht der Start ab. Vor dem ersten Zyklus Arbeitszelle, TCP, Kollisionsszene und
+Not-Halt prüfen. Ein realer Hardwarelauf ist nicht Teil dieser Anleitung.
 
-    bash integration/pc-test/start_demo.sh camera_index:=0 show_image:=true
+## Simulation
+
+Für Kamera- oder Bildtests ohne Roboter:
+
+    bash integration/pc-test/start_demo.sh use_hardware:=false camera_index:=0 show_image:=true
 
 Im Dashboard START drücken, auf FINISHED warten und für den nächsten Zyklus RESET wählen.
-Strg+C im Terminal beendet den Aufbau. Diese Befehle sind für simulierte Bewegung;
-sie verbinden keinen echten Roboter.
+Strg+C im Terminal beendet den Aufbau.
 
 ## Lokalen ZIP-Export erzeugen
 
