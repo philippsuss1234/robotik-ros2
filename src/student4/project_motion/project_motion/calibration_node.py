@@ -426,11 +426,20 @@ class CalibrationNode(Node):
                 + self.get_parameter("grasp_height").value
             )
             if not self.inside_workspace(robot_x, robot_y, grasp_z):
-
+                x_min = self.get_parameter("workspace_x_min").value
+                x_max = self.get_parameter("workspace_x_max").value
+                y_min = self.get_parameter("workspace_y_min").value
+                y_max = self.get_parameter("workspace_y_max").value
+                z_min = self.get_parameter("workspace_z_min").value
+                z_max = self.get_parameter("workspace_z_max").value
                 self.get_logger().warning(
-                    f"Objekt {detection.id} "
-                    f"liegt außerhalb des "
-                    f"Arbeitsraums."
+                    f"Objekt {detection.id}: berechnete Greifposition in "
+                    f"{message.header.frame_id} "
+                    f"(x={robot_x:.3f}, y={robot_y:.3f}, z={grasp_z:.3f}) m "
+                    f"liegt außerhalb des Arbeitsraums "
+                    f"(x: {x_min:.3f} < x < {x_max:.3f}, "
+                    f"y: {y_min:.3f} < y < {y_max:.3f}, "
+                    f"z: {z_min:.3f} < z < {z_max:.3f} m)."
                 )
 
                 continue

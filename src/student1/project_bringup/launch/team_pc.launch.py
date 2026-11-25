@@ -1,8 +1,8 @@
-"""Real/file detection and existing FSM, with simulated motion and gripper only."""
+"""Shared mock bringup with an explicit real-robot single-test mode."""
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, EmitEvent, GroupAction,
                             IncludeLaunchDescription)
-from launch.conditions import IfCondition
+from launch.conditions import IfCondition, UnlessCondition
 from launch.events import Shutdown
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -16,6 +16,20 @@ def generate_launch_description():
     model = PathJoinSubstitution([FindPackageShare("cube_detection"), "models", "cube_detector_best.pt"])
     arguments = [
         DeclareLaunchArgument("dashboard", default_value="false", choices=boolean_choices),
+        DeclareLaunchArgument(
+            "hardware_single_test",
+            default_value="false",
+            choices=boolean_choices,
+            description=(
+                "Replace the mock system with the real UR5e single-cube test "
+                "and its dashboard."
+            ),
+        ),
+        DeclareLaunchArgument(
+            "robot_ip",
+            default_value="",
+            description="UR5e controller address; required for hardware_single_test.",
+        ),
         DeclareLaunchArgument("detector", default_value="true", choices=boolean_choices,
                               description="false only for externally supplied test detections"),
         DeclareLaunchArgument("model_path", default_value=model),
@@ -107,7 +121,7 @@ def generate_launch_description():
                 LaunchConfiguration(parameter), value_type=int
             )
     shutdown = lambda reason: [EmitEvent(event=Shutdown(reason=reason))]
-    return LaunchDescription(arguments + [GroupAction([
+    mock_system = GroupAction([
         PushRosNamespace("pc_demo"),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution(
@@ -126,4 +140,15 @@ def generate_launch_description():
         Node(package="project_control", executable="dashboard", output="screen",
              condition=IfCondition(LaunchConfiguration("dashboard")),
              on_exit=shutdown("Dashboard geschlossen")),
-    ])])
+    ], condition=UnlessCondition(LaunchConfiguration("hardware_single_test")))
+    hardware_single_test = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(PathJoinSubstitution(
+            [FindPackageShare("project_motion"), "launch",
+             "ur5e_cube_position_test.launch.py"])),
+        condition=IfCondition(LaunchConfiguration("hardware_single_test")),
+        launch_arguments={
+            "camera_index": LaunchConfiguration("camera_index"),
+            "robot_ip": LaunchConfiguration("robot_ip"),
+        }.items(),
+    )
+    return LaunchDescription(arguments + [mock_system, hardware_single_test])

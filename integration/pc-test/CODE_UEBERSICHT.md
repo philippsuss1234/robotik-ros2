@@ -5,7 +5,7 @@ Codeversion pc-test-2026-10-27 siehe den ZIP-/Commit-Link in README.md.
 
 | Baustein | Quellcode | Aufgabe |
 |---|---|---|
-| Gemeinsamer Start | [team_pc.launch.py](../../src/student1/project_bringup/launch/team_pc.launch.py) | Startet Erkennung, State Machine, Bewegungs-Mock und optionales Dashboard |
+| Gemeinsamer Start | [team_pc.launch.py](../../src/student1/project_bringup/launch/team_pc.launch.py) | Standardmäßig Mock-Demo; optional expliziter UR5e-Hardware-Einzeltest mit Dashboard |
 | Erkennung | [detector_node.py](../../src/student2/cube_detection/cube_detection/detector_node.py) | YOLO auf Kamera/Bilddatei, ROS-Bilder und 2D-Boxen; Kalibrierung erzeugt PickTargets |
 | Erkennungsstart | [cube_detection.launch.py](../../src/student2/cube_detection/launch/cube_detection.launch.py) | Modellpfad, Kamera, Bilddatei und Anzeige als Parameter |
 | Team-Modell | [cube_detector_best.pt](../../src/student2/cube_detector_best.pt) | Bestehende, unveränderte YOLO-Gewichte von Student 2 |

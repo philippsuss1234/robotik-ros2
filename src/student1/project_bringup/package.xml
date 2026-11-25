@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>project_bringup</name><version>0.1.0</version>
-  <description>Shared startup for camera/file detection and simulated UR5 integration tests.</description>
+  <description>Shared mock startup and explicit UR5e hardware single-test mode.</description>
   <maintainer email="246079605+philippsuss1234@users.noreply.github.com">Robotikprojekt Team</maintainer>
   <license>TODO</license>
   <buildtool_depend>python3-setuptools</buildtool_depend>

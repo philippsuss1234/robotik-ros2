@@ -92,11 +92,18 @@ Mit angeschlossener Webcam:
 
     bash scripts/start_pc_demo.sh camera_index:=0 show_image:=true
 
-Das Skript öffnet das Dashboard und beschränkt ROS-Discovery für diesen Prozess auf LOCALHOST.
-Bei Bedarf kann dashboard:=false als weiteres Argument angegeben werden.
+Für den Hardware-Einzeltest über das Dashboard (ersetzt den Mock-Aufbau; IP ersetzen):
+
+    bash scripts/start_pc_demo.sh hardware_single_test:=true robot_ip:=DEINE_UR5E_IP
+
+Das Skript öffnet im Mock-Modus das Dashboard und beschränkt ROS-Discovery für diesen
+Prozess auf LOCALHOST. Nur im Mock-Modus kann `dashboard:=false` das Fenster abschalten;
+der Hardware-Einzeltest startet sein Dashboard standardmäßig.
 START fordert den Zyklus an; FINISHED -> RESET bereitet den nächsten vor.
 Strg+C im zugehörigen Terminal beendet den gesamten Aufbau. Den Launch nur einmal starten.
 Beendet sich der Detektor, werden auch die übrigen Demo-Prozesse beendet.
+Im Hardware-Einzeltestmodus wird das separate Dashboard des Einzeltests gestartet; die
+Roboterbewegung beginnt weiterhin nur nach Kalibrierung, Erkennung und bewusster Bestätigung.
 
 Wichtige Argumente:
 

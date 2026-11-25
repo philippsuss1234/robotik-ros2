@@ -7,7 +7,10 @@ Stand: 4. November 2026. Der integrierte Kamerabetrieb wurde am 2. November auf 
 Logitech C270 → `cube_detection` mit YOLO → Erkennung → `project_control` → simulierte Bewegung/Greifer.
 Das Dashboard zeigt Zustände und Fehler an und bietet START, STOP und RESET.
 
-Der gemeinsame Launch `team_pc.launch.py` läuft auf PC und Pi im Namespace `/pc_demo`.
+Der gemeinsame Launch `team_pc.launch.py` läuft standardmäßig mit simuliertem Roboter im
+Namespace `/pc_demo`. Für den realen Einzeltest kann ausdrücklich
+`hardware_single_test:=true robot_ip:=...` gesetzt werden; dann ersetzt der Hardware-
+Einzeltest den Mock-Aufbau und startet sein eigenes Dashboard.
 Kamera und Inference verwenden denselben Node; nur dieser öffnet das Kameragerät.
 Die 2D-Boxen werden vom Kalibrier-Node in typisierte `PickTargetArray`-Nachrichten
 umgewandelt und von der Zustandsmaschine verwendet. Eine parallele FOUND/NOT_FOUND-

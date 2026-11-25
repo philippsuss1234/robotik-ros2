@@ -241,9 +241,16 @@ class CubePositionTest(Node):
             return response
 
         if not inside_workspace(goal.target.pose.position, self.workspace_bounds):
+            x_min, x_max, y_min, y_max, z_min, z_max = self.workspace_bounds
+            position = goal.target.pose.position
             response.success = False
             response.message = (
-                'Bewegung abgelehnt: TCP-Ziel liegt außerhalb des konfigurierten Arbeitsraums.'
+                'Bewegung abgelehnt: TCP-Prüfziel '
+                f'(x={position.x:.3f}, y={position.y:.3f}, z={position.z:.3f}) m '
+                'liegt außerhalb des Arbeitsraums '
+                f'(x: {x_min:.3f} < x < {x_max:.3f}, '
+                f'y: {y_min:.3f} < y < {y_max:.3f}, '
+                f'z: {z_min:.3f} < z < {z_max:.3f} m).'
             )
             self.publish_status(f'REJECTED: {response.message}')
             return response
