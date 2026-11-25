@@ -16,19 +16,19 @@ def generate_launch_description():
         DeclareLaunchArgument('camera_index', default_value='0'),
         DeclareLaunchArgument(
             'enable_hardware',
-            default_value='false',
+            default_value='true',
             choices=boolean_choices,
             description='Start the real UR driver and MoveIt.',
         ),
         DeclareLaunchArgument(
             'enable_motion',
-            default_value='false',
+            default_value='true',
             choices=boolean_choices,
             description='Unlock the hardware MoveToPose action server.',
         ),
         DeclareLaunchArgument(
             'safety_setup_confirmed',
-            default_value='false',
+            default_value='true',
             choices=boolean_choices,
         ),
         DeclareLaunchArgument(

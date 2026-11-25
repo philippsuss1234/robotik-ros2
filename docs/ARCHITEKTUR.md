@@ -97,10 +97,10 @@ Der sichere Offline-Start:
 ros2 launch project_hardware ur5e_hardware.launch.py
 ```
 
-Verbindung zum realen Treiber und Bewegungsfreigabe sind standardmäßig aus. Selbst bei
-gestartetem Treiber werden Ziele abgelehnt, bis Hardware-, Bewegungs- und
-Sicherheitsfreigabe explizit aktiviert sind. Die Kollisionsgeometrie wurde vom Betreiber
-am realen Aufbau geprüft und bestätigt; deshalb ist nur diese Freigabe voreingestellt.
+Verbindung zum realen Treiber und Bewegungsfreigabe sind nach Betreiberbestätigung
+standardmäßig aktiv. Eine gültige `robot_ip` muss beim Hardwarestart angegeben werden.
+Die Kollisionsgeometrie wurde vom Betreiber am realen Aufbau geprüft und bestätigt;
+deshalb ist auch diese Freigabe voreingestellt.
 Die in `config/ur5e_safety.yaml`
 eingetragenen Arbeitsraumgrenzen (X −0,060…0,265 m, Y 0,200…0,660 m,
 Z −0,095…0,200 m) wurden vom Betreiber als passend für den realen Roboter bestätigt,
@@ -119,15 +119,15 @@ Tisch integriert. Die bestätigte Kollisionsszene bildet keine Tischkanten oder 
 nicht modellierten Zellenhindernisse ab. Die Geschwindigkeitsskalierung ist auf höchstens
 10 %, die Beschleunigungsskalierung weiterhin auf höchstens 5 % begrenzt.
 Das sind Software-Sperren, kein Sicherheits- oder Not-Halt-System. Die Kollisionsgeometrie
-ist am Aufbau bestätigt; die getrennten Hardware-, Bewegungs- und Sicherheitsfreigaben
-bleiben standardmäßig geschlossen. Der offizielle Treiber erfordert außerdem das
+und die übrigen Sicherheitsbedingungen wurden vom Betreiber bestätigt; die Freigaben
+sind dauerhaft als aktiv konfiguriert. Der offizielle Treiber erfordert außerdem das
 External-Control-URCap und einen
 passenden Remote-Control-/Controller-Aufbau auf dem Teach-Pendant.
 
 Der optionale Action-Server `robotiq_2f85_urcap_server`
 verwendet jetzt den URCap-TCP-Endpunkt auf Port 63352 und den bestehenden
 `project_interfaces/SetGripper`-Vertrag. Er ist in `ur5e_hardware.launch.py` nur mit
-`enable_hardware:=true enable_gripper:=true` aktiv; beide Argumente sind standardmäßig aus.
+`enable_hardware:=true enable_gripper:=true` aktiv; der Greifer bleibt standardmäßig aus.
 Der Treiber aus dem verlinkten `robotiq-ros`-Repository arbeitet stattdessen als
 `ros2_control`-Treiber über Modbus RTU und ist ein separater Hardwarepfad.
 Die Mock-Demos behalten ihren simulierten Greifer. Der Adapter aktiviert den Greifer nicht
@@ -177,7 +177,9 @@ dokumentiert, dass dadurch das laufende External-Control-Programm stoppt.
 Marker-Kalibrierung, den Hardwareadapter und einen separaten manuellen Testclient.
 Zusätzlich startet der Launch standardmäßig das Dashboard (`launch_dashboard:=true`).
 Der Pick-and-Place-Automat wird nicht gestartet; der Launch erzwingt
-`enable_gripper:=false`. Hardware und Bewegung bleiben standardmäßig gesperrt.
+`enable_gripper:=false`. Die Hardware-, Bewegungs-, Sicherheits- und
+Kollisionsmodellfreigaben sind nach Betreiberbestätigung standardmäßig aktiv;
+zum Start ist weiterhin eine gültige `robot_ip` erforderlich.
 Auch nach einer erfolgreichen Kalibrierung fährt der Roboter nicht automatisch los:
 der Dashboard-Einzeltestbutton wird erst bei abgeschlossener Kalibrierung,
 aktueller Vision-Rückmeldung, verfügbarem Test-Service und sichtbarer
@@ -186,7 +188,8 @@ eine Bestätigungsabfrage; der Testclient prüft anschließend frische Erkennung
 Arbeitsraum und Hardwarefreigaben erneut.
 
 ```bash
-ros2 launch project_motion ur5e_cube_position_test.launch.py
+ros2 launch project_motion ur5e_cube_position_test.launch.py \
+  robot_ip:=DEINE_UR5E_IP
 ros2 topic echo /calibration_status
 ros2 topic echo /pick_targets
 ros2 topic echo /cube_position_test_status
@@ -204,13 +207,14 @@ planare affine Kalibrierung bestimmt nur X/Y, nicht die Höhe. Der TCP soll dahe
 über dem Würfel halten, nicht zugreifen. `/stop_cube_test` fordert einen
 ROS-Softwareabbruch an und ersetzt keinen Not-Halt.
 
-Vor echter Bewegung müssen Roboter, Werkzeug/TCP und Zelle geprüft und die Hardware-,
-Bewegungs- und Sicherheitsfreigaben ausdrücklich gesetzt werden. Tischfläche und
-Kamerahalter sind nach den angegebenen Maßen modelliert und die Kollisionsgeometrie wurde
-am realen Aufbau bestätigt; weitere Zellenhindernisse sind nicht enthalten. Die
-Launch-Argumente `enable_hardware`, `enable_motion` und `safety_setup_confirmed` stehen
-standardmäßig auf `false`. `planning_scene_confirmed` ist aufgrund der Bestätigung
-standardmäßig `true`.
+Roboter, Werkzeug/TCP und Zelle wurden vom Betreiber geprüft; Tischfläche und Kamerahalter
+sind nach den bestätigten Maßen modelliert. Weitere Zellenhindernisse sind nicht enthalten. Die
+Launch-Argumente `enable_hardware`, `enable_motion`, `safety_setup_confirmed` und
+`planning_scene_confirmed` stehen aufgrund der Betreiberbestätigungen standardmäßig
+auf `true`. Der Roboter fährt dadurch nicht automatisch los: Die Anfahrt erfordert
+weiterhin eine aktuelle Kalibrierung und Erkennung sowie die bewusste Bestätigung
+über den Dashboard-Einzeltestbutton. Diese dauerhaften Softwarefreigaben ersetzen
+keine erneute Kontrolle, dass die Zelle frei und der Not-Halt erreichbar ist.
 
 ## Nächster Ausbau für den echten Roboter
 

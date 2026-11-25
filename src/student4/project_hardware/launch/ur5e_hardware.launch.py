@@ -116,7 +116,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             "enable_hardware",
-            default_value="false",
+            default_value="true",
             choices=["true", "false"],
             description="Start the real UR driver and MoveIt stack.",
         ),
@@ -136,13 +136,13 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             "enable_motion",
-            default_value="false",
+            default_value="true",
             choices=["true", "false"],
             description="Permit MoveToPose goals after measured safety setup.",
         ),
         DeclareLaunchArgument(
             "safety_setup_confirmed",
-            default_value="false",
+            default_value="true",
             choices=["true", "false"],
             description="Explicit acknowledgment that cell-specific safety setup is complete.",
         ),
