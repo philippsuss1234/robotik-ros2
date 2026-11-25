@@ -2,6 +2,7 @@
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -41,6 +42,12 @@ def generate_launch_description():
             default_value='false',
             choices=['false'],
             description='The cube position test never starts the gripper server.',
+        ),
+        DeclareLaunchArgument(
+            'launch_dashboard',
+            default_value='true',
+            choices=boolean_choices,
+            description='Start the GUI dashboard for the manual single-move request.',
         ),
         DeclareLaunchArgument('robot_ip', default_value=''),
         DeclareLaunchArgument(
@@ -99,5 +106,12 @@ def generate_launch_description():
                     value_type=float,
                 ),
             }],
+        ),
+        Node(
+            package='project_control',
+            executable='dashboard',
+            output='screen',
+            parameters=[{'single_test_mode': True}],
+            condition=IfCondition(LaunchConfiguration('launch_dashboard')),
         ),
     ])

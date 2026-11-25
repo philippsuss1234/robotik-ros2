@@ -175,25 +175,27 @@ dokumentiert, dass dadurch das laufende External-Control-Programm stoppt.
 
 `project_motion ur5e_cube_position_test.launch.py` startet Kameraerkennung,
 Marker-Kalibrierung, den Hardwareadapter und einen separaten manuellen Testclient.
+Zusätzlich startet der Launch standardmäßig das Dashboard (`launch_dashboard:=true`).
 Der Pick-and-Place-Automat wird nicht gestartet; der Launch erzwingt
 `enable_gripper:=false`. Hardware und Bewegung bleiben standardmäßig gesperrt.
 Auch nach einer erfolgreichen Kalibrierung fährt der Roboter nicht automatisch los:
-erst nach bewusster Bedieneranforderung wird genau ein `MoveToPose`-Ziel gesendet.
+der Dashboard-Einzeltestbutton wird erst bei abgeschlossener Kalibrierung,
+aktueller Vision-Rückmeldung und verfügbarem Test-Service aktiviert. Vor der
+Anforderung erscheint eine Bestätigungsabfrage; der Testclient prüft anschließend
+frische Erkennung, Arbeitsraum und Hardwarefreigaben erneut.
 
 ```bash
 ros2 launch project_motion ur5e_cube_position_test.launch.py
-ros2 service call /calibrate_camera std_srvs/srv/Trigger "{}"
 ros2 topic echo /calibration_status
 ros2 topic echo /pick_targets
-```
-
-Nach bestätigter realer Fünfpunktkalibrierung und frischer, nicht-mock Erkennung
-kann der Einzelversuch angefordert werden:
-
-```bash
-ros2 service call /move_to_cube_test std_srvs/srv/Trigger "{}"
 ros2 topic echo /cube_position_test_status
 ```
+
+Der Dashboard-Button löst denselben `/move_to_cube_test`-Service wie ein manueller
+ROS-Aufruf aus. Während der Anfahrt schaltet der Dashboard-STOP auf
+`/stop_cube_test`; das bleibt ein Software-Abbruch und ersetzt keinen Not-Halt.
+Für Terminals ohne grafisches Display kann das Dashboard mit
+`launch_dashboard:=false` deaktiviert und der Service manuell aufgerufen werden.
 
 Das Ziel liegt standardmäßig 10 cm über der errechneten Greifpose. Die Greifpose
 selbst setzt ihre Höhe aus `work_surface_z` und `grasp_height` zusammen; die

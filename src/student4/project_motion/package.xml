@@ -12,6 +12,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>vision_msgs</exec_depend>
   <exec_depend>project_interfaces</exec_depend>
+  <exec_depend>project_control</exec_depend>
   <exec_depend>project_hardware</exec_depend>
   <exec_depend>cube_detection</exec_depend>
   <exec_depend>launch</exec_depend>
