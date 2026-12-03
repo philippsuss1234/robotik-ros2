@@ -1,400 +1,157 @@
-"""Mock adapter between FSM commands and mock action servers."""
-
-import copy
-import math
-
+"""Mock gripper adapter for the String prototype and the V1 action interface."""
 import rclpy
-
 from action_msgs.msg import GoalStatus
-
 from rclpy.action import ActionClient
 from rclpy.node import Node
+from std_msgs.msg import Bool, String
 
-from std_msgs.msg import String
-
-from project_interfaces.action import (
-    MoveToPose,
-    SetGripper
-)
-
-from project_interfaces.msg import (
-    PickTargetArray
-)
+from project_interfaces.action import SetGripper
 
 
 class ControlMockBridge(Node):
-
     def __init__(self):
-
         super().__init__('control_mock_bridge')
-
-        self.latest_targets = None
-
         self.sequence = 0
         self.goal_handle = None
-
-        self.motion = ActionClient(
-            self,
-            MoveToPose,
-            'motion/move_to_pose'
-        )
-
-        self.gripper = ActionClient(
-            self,
-            SetGripper,
-            'gripper/set_state'
-        )
-
-        self.motion_pub = self.create_publisher(
-            String,
-            'motion_status',
-            10
-        )
-
-        self.gripper_pub = self.create_publisher(
-            String,
-            'gripper_status',
-            10
-        )
-
-        self.create_subscription(
-            PickTargetArray,
-            'pick_targets',
-            self.on_targets,
-            10
-        )
-
-        self.create_subscription(
-            String,
-            'motion_command',
-            self.on_motion,
-            10
-        )
-
-        self.create_subscription(
-            String,
-            'gripper_command',
-            self.on_gripper,
-            10
-        )
+        self.goal_pending = False
+        self.stop_requested = False
+        self.gripper = ActionClient(self, SetGripper, 'gripper/set_state')
+        self.declare_parameter('close_force_fraction', 0.15)
+        self.declare_parameter('mock_mode', True)
+        self.gripper_pub = self.create_publisher(String, 'gripper_status', 10)
+        self.stopped_pub = self.create_publisher(Bool, 'gripper_stopped', 10)
+        self.create_subscription(String, 'gripper_command', self.on_gripper, 10)
 
     @staticmethod
     def publish(publisher, text):
+        message = String()
+        message.data = text
+        publisher.publish(message)
 
-        msg = String()
-        msg.data = text
+    def publish_stopped(self, stopped):
+        message = Bool()
+        message.data = stopped
+        self.stopped_pub.publish(message)
 
-        publisher.publish(msg)
-
-    def on_targets(self, msg):
-        self.latest_targets = msg
-
-    def get_best_target(self):
-
-        if self.latest_targets is None:
-            return None
-
-        valid_targets = []
-
-        for target in self.latest_targets.targets:
-
-            if not target.detection_id:
-                continue
-
-            if not target.class_id:
-                continue
-
-            if not math.isfinite(target.confidence):
-                continue
-
-            if target.confidence < 0.70:
-                continue
-
-            valid_targets.append(target)
-
-        if not valid_targets:
-            return None
-
-        return max(
-            valid_targets,
-            key=lambda t: t.confidence
-        )
-
-    def stop(self):
-
-        self.sequence += 1
-
-        if self.goal_handle is not None:
-
-            self.goal_handle.cancel_goal_async()
-            self.goal_handle = None
-
-    def on_motion(self, msg):
-
-        if msg.data == 'STOP':
-
+    def on_gripper(self, message):
+        if message.data == 'STOP':
             self.stop()
             return
 
-        target = self.get_best_target()
-
-        if msg.data == 'MOVE_TO_OBJECT':
-
-            if target is None:
-
-                self.publish(
-                    self.motion_pub,
-                    'FAILED: no target available'
-                )
-
-                return
-
-            goal = MoveToPose.Goal()
-
-            goal.mock_mode = True
-            goal.detection_id = target.detection_id
-
-            goal.target = copy.deepcopy(
-                target.grasp_pose
-            )
-
-            self.send(
-                self.motion,
-                goal,
-                self.motion_pub
-            )
-
-            return
-
-        goal = MoveToPose.Goal()
-
-        goal.mock_mode = True
-        goal.detection_id = 'system'
-
-        if msg.data == 'MOVE_TO_TARGET':
-
-            goal.target.header.frame_id = (
-                'mock_base_link'
-            )
-
-            goal.target.header.stamp = (
-                self.get_clock().now().to_msg()
-            )
-
-            goal.target.pose.position.x = 0.30
-            goal.target.pose.position.y = 0.20
-            goal.target.pose.position.z = 0.10
-
-            goal.target.pose.orientation.x = 1.0
-            goal.target.pose.orientation.y = 0.0
-            goal.target.pose.orientation.z = 0.0
-            goal.target.pose.orientation.w = 0.0
-
-        elif msg.data == 'RETURN_HOME':
-
-            goal.target.header.frame_id = (
-                'mock_base_link'
-            )
-
-            goal.target.header.stamp = (
-                self.get_clock().now().to_msg()
-            )
-
-            goal.target.pose.position.x = 0.30
-            goal.target.pose.position.y = 0.00
-            goal.target.pose.position.z = 0.40
-
-            goal.target.pose.orientation.x = 1.0
-            goal.target.pose.orientation.y = 0.0
-            goal.target.pose.orientation.z = 0.0
-            goal.target.pose.orientation.w = 0.0
-
-        else:
-
-            self.publish(
-                self.motion_pub,
-                'FAILED: unknown motion command'
-            )
-
-            return
-
-        self.send(
-            self.motion,
-            goal,
-            self.motion_pub
-        )
-
-    def on_gripper(self, msg):
-
-        if msg.data == 'STOP':
-
-            self.stop()
+        if message.data not in ('OPEN', 'CLOSE'):
+            self.publish(self.gripper_pub, 'FAILED: unknown gripper command')
             return
 
         goal = SetGripper.Goal()
-
-        goal.mock_mode = True
-
-        if msg.data == 'OPEN':
-
-            goal.command = goal.OPEN
-
-        elif msg.data == 'CLOSE':
-
-            goal.command = goal.CLOSE
-
-        else:
-
-            self.publish(
-                self.gripper_pub,
-                'FAILED: unknown gripper command'
-            )
-
-            return
-
-        self.send(
-            self.gripper,
-            goal,
-            self.gripper_pub
+        goal.mock_mode = bool(self.get_parameter('mock_mode').value)
+        goal.command = goal.OPEN if message.data == 'OPEN' else goal.CLOSE
+        goal.force_fraction = (
+            0.0 if message.data == 'OPEN'
+            else float(self.get_parameter('close_force_fraction').value)
         )
+        self.send(goal)
 
-    def send(
-            self,
-            client,
-            goal,
-            publisher):
-
-        if not client.server_is_ready():
-
-            self.publish(
-                publisher,
-                'FAILED: action server unavailable'
-            )
-
+    def send(self, goal):
+        if self.goal_pending or self.goal_handle is not None:
+            self.publish(self.gripper_pub, 'FAILED: gripper action already active')
+            return
+        if not self.gripper.server_is_ready():
+            self.publish(self.gripper_pub, 'FAILED: gripper action server unavailable')
             return
 
         self.sequence += 1
-
         sequence = self.sequence
-
-        future = client.send_goal_async(goal)
-
+        self.goal_pending = True
+        future = self.gripper.send_goal_async(goal)
         future.add_done_callback(
-            lambda future:
-            self.on_accepted(
-                future,
-                sequence,
-                publisher
-            )
+            lambda completed: self.on_accepted(completed, sequence)
         )
 
-    def on_accepted(
-            self,
-            future,
-            sequence,
-            publisher):
+    def stop(self):
+        self.sequence += 1
+        self.stop_requested = True
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+            return
+        if self.goal_pending:
+            return
 
+        self.stop_requested = False
+        self.publish_stopped(True)
+
+    def on_accepted(self, future, sequence):
+        self.goal_pending = False
         try:
-
             handle = future.result()
-
-            if sequence != self.sequence:
-
-                if handle.accepted:
-                    handle.cancel_goal_async()
-
+        except Exception as error:
+            if self.stop_requested:
+                self.get_logger().error(f'Greiferstopp nicht quittiert: {error}')
                 return
+            if sequence == self.sequence:
+                self.publish(self.gripper_pub, f'FAILED: {error}')
+            return
 
-            if not handle.accepted:
+        if not handle.accepted:
+            if self.stop_requested:
+                self.stop_requested = False
+                self.publish_stopped(True)
+            elif sequence == self.sequence:
+                self.publish(self.gripper_pub, 'FAILED: action goal rejected')
+            return
 
-                self.publish(
-                    publisher,
-                    'FAILED: action goal rejected'
-                )
+        self.goal_handle = handle
+        result = handle.get_result_async()
+        result.add_done_callback(
+            lambda completed: self.on_result(completed, sequence)
+        )
+        if sequence != self.sequence:
+            handle.cancel_goal_async()
 
-                return
+    def on_result(self, future, sequence):
+        self.goal_handle = None
+        try:
+            response = future.result()
+        except Exception as error:
+            if self.stop_requested:
+                self.get_logger().error(f'Greiferstillstand nicht bestätigt: {error}')
+            elif sequence == self.sequence:
+                self.publish(self.gripper_pub, f'FAILED: {error}')
+            return
 
-            self.goal_handle = handle
-
-            handle.get_result_async().add_done_callback(
-                lambda future:
-                self.on_result(
-                    future,
-                    sequence,
-                    publisher
+        if self.stop_requested:
+            self.stop_requested = False
+            self.publish_stopped(
+                response.status in (
+                    GoalStatus.STATUS_CANCELED,
+                    GoalStatus.STATUS_SUCCEEDED,
+                    GoalStatus.STATUS_ABORTED,
                 )
             )
-
-        except Exception as e:
-
-            if sequence == self.sequence:
-
-                self.publish(
-                    publisher,
-                    f'FAILED: {e}'
-                )
-
-    def on_result(
-            self,
-            future,
-            sequence,
-            publisher):
+            return
 
         if sequence != self.sequence:
             return
 
-        self.goal_handle = None
-
-        try:
-
-            result = future.result()
-
-            success = (
-                result.status ==
-                GoalStatus.STATUS_SUCCEEDED
-                and
-                result.result.success
-                and
-                result.result.error_code == 0
-            )
-
-            self.publish(
-                publisher,
-                'SUCCEEDED'
-                if success
-                else f'FAILED: {result.result.message}'
-            )
-
-        except Exception as e:
-
-            self.publish(
-                publisher,
-                f'FAILED: {e}'
-            )
+        success = (
+            response.status == GoalStatus.STATUS_SUCCEEDED
+            and response.result.success
+            and response.result.error_code == 0
+        )
+        self.publish(
+            self.gripper_pub,
+            'SUCCEEDED' if success else f'FAILED: {response.result.message}',
+        )
 
 
 def main(args=None):
-
     rclpy.init(args=args)
-
     node = ControlMockBridge()
-
     try:
         rclpy.spin(node)
-
     except KeyboardInterrupt:
         pass
-
     finally:
-
         node.stop()
-
         node.destroy_node()
-
         if rclpy.ok():
             rclpy.shutdown()
-
-
-if __name__ == '__main__':
-    main()
-    

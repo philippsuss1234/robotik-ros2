@@ -5,7 +5,8 @@ Student 2s YOLO-Erkennung ist als ROS-2-Paket mit Kamera- und Bilddatei-Eingabe 
 - Gewichte: src/student2/cube_detector_best.pt; werden beim Build ins Paket installiert.
 - Standardmodell über den Paketpfad; kein fest codierter Workspace-Name.
 - Ohne GUI nutzbar; Vorschau optional mit show_image:=true.
-- Ausgaben: camera/image_raw, vision/detections und der bestehende detected_object-String.
+- Ausgaben: camera/image_raw und vision/detections. Die Steuerung erhält nach der Kalibrierung
+  typisierte PickTargetArray-Nachrichten.
 - Erkennungen enthalten Pixelbox, Modellklasse, Konfidenz und den Zeitstempel des Eingabebilds.
 - Kamera und Inference laufen derzeit in einem gemeinsamen Node; keine Roboteranbindung.
 - Gespeicherte Bilder werden wiederholt als Testeingabe verarbeitet.

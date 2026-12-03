@@ -8,7 +8,7 @@ from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image
-from std_msgs.msg import Header, String
+from std_msgs.msg import Bool, Header
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
 
@@ -58,13 +58,26 @@ class CubeDetectorNode(Node):
             self.camera = cv2.VideoCapture(value("camera_index"))
             if not self.camera.isOpened():
                 raise RuntimeError("Die Webcam konnte nicht geöffnet werden.")
-        self.publisher = self.create_publisher(String, "detected_object", 10)
         self.detections_pub = self.create_publisher(Detection2DArray, "vision/detections", 10)
         self.image_pub = self.create_publisher(Image, "camera/image_raw", qos_profile_sensor_data)
+        self.vision_ready_pub = self.create_publisher(Bool, "vision_ready", 10)
+        self.vision_ready = True
+        self.create_timer(0.5, self.publish_vision_ready)
         self.frame_number = 0
         self.create_timer(period, self.process_frame)
         source = "wiederholte Bilddatei" if self.static_frame is not None else "USB-Kamera"
         self.get_logger().info(f"Würfelerkennung bereit: {source}; Bewegung ist hier nicht angebunden.")
+
+    def set_vision_ready(self, ready):
+        if self.vision_ready != ready:
+            self.vision_ready = ready
+            message = "Würfelerkennung bereit." if ready else "Würfelerkennung nicht bereit."
+            (self.get_logger().info if ready else self.get_logger().error)(message)
+
+    def publish_vision_ready(self):
+        status = Bool()
+        status.data = self.vision_ready
+        self.vision_ready_pub.publish(status)
 
     def publish_results(self, results, header):
         array = Detection2DArray()
@@ -95,14 +108,6 @@ class CubeDetectorNode(Node):
                 detection.results.append(hypothesis)
                 array.detections.append(detection)
         self.detections_pub.publish(array)
-        message = String()
-        message.data = "NOT_FOUND"
-        if array.detections:
-            best = max((d.results[0].hypothesis for d in array.detections),
-                       key=lambda h: h.score)
-            # Keep full precision so rounding cannot promote a score past the FSM threshold.
-            message.data = f"FOUND;class={best.class_id};confidence={best.score}"
-        self.publisher.publish(message)
 
     def process_frame(self):
         if self.static_frame is not None:
@@ -110,6 +115,7 @@ class CubeDetectorNode(Node):
         else:
             success, frame = self.camera.read()
             if not success:
+                self.set_vision_ready(False)
                 self.get_logger().warning("Kein Kamerabild verfügbar.", throttle_duration_sec=5)
                 header = Header(stamp=self.get_clock().now().to_msg(),
                                 frame_id="camera_optical_frame")
@@ -125,7 +131,9 @@ class CubeDetectorNode(Node):
             results = self.model.predict(source=frame, conf=self.confidence_threshold,
                                          verbose=False, device=self.device)
             self.publish_results(results, header)
+            self.set_vision_ready(True)
         except Exception as error:
+            self.set_vision_ready(False)
             self.get_logger().error(f"Erkennung fehlgeschlagen: {error}", throttle_duration_sec=5)
             self.publish_results([], header)
             return

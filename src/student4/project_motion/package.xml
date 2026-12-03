@@ -1,14 +1,29 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>project_motion</name><version>0.1.0</version>
-  <description>Team integration scaffold for the UR5 project; mock data only.</description>
+  <description>Calibration and motion adapters for the UR pick-and-place flow.</description>
   <maintainer email="246079605+philippsuss1234@users.noreply.github.com">Robotikprojekt Team</maintainer>
   <license>TODO</license>
   <buildtool_depend>python3-setuptools</buildtool_depend>
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>vision_msgs</exec_depend>
   <exec_depend>project_interfaces</exec_depend>
+  <exec_depend>project_control</exec_depend>
+  <exec_depend>project_hardware</exec_depend>
+  <exec_depend>cube_detection</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>moveit_msgs</exec_depend>
+  <exec_depend>shape_msgs</exec_depend>
+  <exec_depend>ur_moveit_config</exec_depend>
+  <exec_depend>ur_robot_driver</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <test_depend>python3-pytest</test_depend>
   <export><build_type>ament_python</build_type></export>
 </package>

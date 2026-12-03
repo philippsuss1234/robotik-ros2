@@ -3,6 +3,8 @@ from enum import Enum, auto
 
 class State(Enum):
     IDLE = auto()
+    INITIAL_GRIPPER_OPEN = auto()
+    MOVE_TO_HOME = auto()
     SEARCH_OBJECT = auto()
     MOVE_TO_OBJECT = auto()
     GRIP_OBJECT = auto()
@@ -25,7 +27,9 @@ class Event(Enum):
 
 class StateLogic:
     TRANSITIONS = {
-        (State.IDLE, Event.START): State.SEARCH_OBJECT,
+        (State.IDLE, Event.START): State.INITIAL_GRIPPER_OPEN,
+        (State.INITIAL_GRIPPER_OPEN, Event.GRIPPER_SUCCEEDED): State.MOVE_TO_HOME,
+        (State.MOVE_TO_HOME, Event.MOTION_SUCCEEDED): State.SEARCH_OBJECT,
         (State.SEARCH_OBJECT, Event.OBJECT_FOUND): State.MOVE_TO_OBJECT,
         (State.MOVE_TO_OBJECT, Event.MOTION_SUCCEEDED): State.GRIP_OBJECT,
         (State.GRIP_OBJECT, Event.GRIPPER_SUCCEEDED): State.MOVE_TO_TARGET,
@@ -38,6 +42,8 @@ class StateLogic:
     }
     ACTIVE_STATES = {
         State.SEARCH_OBJECT,
+        State.INITIAL_GRIPPER_OPEN,
+        State.MOVE_TO_HOME,
         State.MOVE_TO_OBJECT,
         State.GRIP_OBJECT,
         State.MOVE_TO_TARGET,

@@ -1,0 +1,62 @@
+{
+  "source": "GNOME screen recording on Raspberry Pi",
+  "motion": "simulated",
+  "events": [
+    {
+      "seconds": 0,
+      "state": "IDLE"
+    },
+    {
+      "seconds": 3.026,
+      "state": "SEARCH_OBJECT"
+    },
+    {
+      "seconds": 3.118,
+      "state": "MOVE_TO_OBJECT"
+    },
+    {
+      "seconds": 3.593,
+      "state": "GRIP_OBJECT"
+    },
+    {
+      "seconds": 4.095,
+      "state": "MOVE_TO_TARGET"
+    },
+    {
+      "seconds": 4.595,
+      "state": "RELEASE_OBJECT"
+    },
+    {
+      "seconds": 5.093,
+      "state": "RETURN_HOME"
+    },
+    {
+      "seconds": 5.593,
+      "state": "FINISHED"
+    },
+    {
+      "seconds": 9.614,
+      "state": "IDLE"
+    },
+    {
+      "seconds": 11.639,
+      "state": "SEARCH_OBJECT"
+    },
+    {
+      "seconds": 11.751,
+      "state": "MOVE_TO_OBJECT"
+    },
+    {
+      "seconds": 11.869,
+      "state": "STOPPED"
+    },
+    {
+      "seconds": 15.894,
+      "state": "IDLE"
+    }
+  ],
+  "filename": "/home/roboterprojekt/Videos/Robotik/Roboterarm_Demo_2026-11-02.webm",
+  "success": true,
+  "recording_seconds": 18.905,
+  "stopped": true
+}

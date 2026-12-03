@@ -1,0 +1,29 @@
+{
+  "source": "GNOME screen recording on Raspberry Pi",
+  "motion": "simulated",
+  "events": [
+    {
+      "seconds": 0,
+      "state": "IDLE"
+    },
+    {
+      "seconds": 3.024,
+      "state": "SEARCH_OBJECT"
+    },
+    {
+      "seconds": 13.043,
+      "state": "ERROR"
+    },
+    {
+      "seconds": 17.077,
+      "state": "IDLE"
+    }
+  ],
+  "filename": "/home/roboterprojekt/Videos/Robotik/Roboterarm_Demo_Ohne_Wuerfel_Take2_2026-11-02.webm",
+  "scenario": "Empty live scene; expected search timeout E002",
+  "last_detection": "NOT_FOUND",
+  "expected_error": "E002: Kein Objekt innerhalb des Zeitlimits erkannt.",
+  "success": true,
+  "recording_seconds": 20.093,
+  "stopped": true
+}

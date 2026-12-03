@@ -27,7 +27,7 @@ class MoveToPoseClient(Node):
 
         goal.detection_id = detection_id
 
-        goal.velocity_scaling = 0.2
+        goal.velocity_scaling = 0.1
 
         goal.mock_mode = True
 

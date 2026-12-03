@@ -1,0 +1,14 @@
+{
+  "date": "2026-11-02",
+  "source": "live webcam",
+  "motion": "simulated",
+  "search_elapsed_sec": 10.17,
+  "cycle_states": [
+    "SEARCH_OBJECT",
+    "ERROR"
+  ],
+  "error": "E002: Kein Objekt innerhalb des Zeitlimits erkannt.",
+  "last_detection": "NOT_FOUND",
+  "final_state": "IDLE",
+  "success": true
+}

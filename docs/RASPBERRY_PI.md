@@ -2,10 +2,10 @@
 
 Hardware: Raspberry Pi 5, 8 GB RAM, leere 32-GB-microSD-Karte.
 Aktualisiert am 4. November 2026. Ubuntu Desktop 24.04.5 ARM64 und ROS 2 Jazzy sind installiert.
-Am 2. November wurden alle sechs Projektpakete mit der CPU-Vision-Umgebung gebaut und
-die automatischen Tests sowie die echte Logitech-C270-Kamera mit YOLO geprüft.
-SSH vom PC, der positive Zyklus und das Suchzeitlimit ohne Würfel sind dokumentiert.
-Bewegung und Greifer bleiben simuliert. [Pi-Testbericht](PI_TEST_2026-11-02.md).
+Am 2. November wurden die CPU-Vision-Umgebung, die automatischen Tests und die echte
+Logitech-C270-Kamera mit YOLO geprüft. Der Hardware-Launch ist inzwischen in den
+gemeinsamen Start integriert; ein realer Roboterzyklus auf dem Pi wurde jedoch nicht
+getestet. [Pi-Testbericht](PI_TEST_2026-11-02.md).
 
 ## Betriebssystem
 
@@ -49,25 +49,47 @@ IP-Adressen können sich nach einem Neustart ändern; im Labor gegebenenfalls ei
 
 1. Jazzy-Talker und Listener auf dem Pi.
 2. Talker auf dem Pi und Listener auf dem PC; gleiche Domain-ID und passendes Netzwerk.
-3. Gemeinsames Projekt bauen und den Mock-Launch testen.
+3. Gemeinsames Projekt bauen und den Hardware-Launch zunächst ohne Roboter mit
+   `use_hardware:=false` testen.
 4. Tatsächlichen Kameratreiber auswählen und Testbilder übertragen.
 
 Pi-Installation, Netzwerkverbindung, Kamera und Roboterfreigabe sind getrennte Prüfschritte.
 
 ## Gemeinsamer Start mit echter Kamera
 
+Vor dem ersten Hardwarestart muss die UR5e-Kinematik von genau diesem
+Robotercontroller ausgelesen werden. Im Pi-Desktop-Terminal:
+
+```bash
+cd ~/robotik_ws
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+mkdir -p "$HOME/.config/robotik_ros2"
+ros2 launch ur_calibration calibration_correction.launch.py \
+  robot_ip:=DEINE_UR5E_IP \
+  target_filename:="$HOME/.config/robotik_ros2/ur5e_kinematics.yaml"
+```
+
+Das liest die Kalibrierung aus, bewegt den Roboter aber nicht. Falls der
+anschließende Hardwarestart weiterhin eine Abweichung der UR-Kinematik meldet,
+nicht auf START drücken.
+
 Nach der Vision-Einrichtung aus [PC_INTEGRATION.md](PC_INTEGRATION.md) im Pi-Desktop-Terminal:
 
 ```bash
 cd ~/robotik_ws
 export ROS_DOMAIN_ID=0
-bash integration/pc-test/start_demo.sh camera_index:=0 show_image:=true
+bash integration/pc-test/start_demo.sh robot_ip:=<UR5E_CONTROLLER_IP> camera_index:=0 show_image:=true
 ```
 
-Nur der Detektor öffnet die Kamera. Der Launch verbindet die Erkennung mit Dashboard,
-Zustandsmaschine und simulierter Bewegung unter `/pc_demo`. Ohne Würfel ist E002 nach
-dem Suchzeitlimit das erwartete Verhalten. Kamera/Erkennung sind real; Kalibrierung und
-echte Bewegungs-/Greiferanbindung stehen aus.
+Das Skript startet den gemeinsamen Hardware-Launch. `robot_ip` ist die IP-Adresse des
+UR5e-Controllers, nicht die des Pi; ohne sie startet der Hardwaremodus nicht. Nur der
+Detektor öffnet die Kamera. Ohne die zuvor extrahierte Kinematikdatei startet der
+Hardwaremodus ebenfalls nicht. Nach erfolgreicher Kalibrierung fährt der Roboter erst,
+wenn im Dashboard START gedrückt wird. Der Pi muss dafür mit dem UR5e-Netz verbunden
+sein, und Roboter, URCap-Greifer, TCP, Arbeitszelle sowie Kollisionsszene müssen
+betriebsbereit und vor Ort geprüft sein. Ein echter Bewegungszyklus auf dem Pi wurde
+nicht validiert.
 
 ## Verbindung und separater Mock-Test
 
@@ -75,7 +97,8 @@ Benutzer: `roboterprojekt`; Rechnername: `roboterprojekt-desktop`.
 Die im Heimnetz am 14. Oktober 2026 ermittelte IP-Adresse ist `192.168.178.101`;
 sie ist nicht als feste Laboradresse vereinbart.
 
-Im Terminal auf dem Pi:
+Dieser separate Launch ist ausschließlich für einen simulierten Test im Terminal auf
+dem Pi; START bewegt dabei nicht den physischen Roboter:
 
 ```bash
 cd ~/robotik_ws
@@ -98,9 +121,10 @@ Strg+C im zugehörigen Terminal beendet den Aufbau.
 - Doppelte Motion-Server führten zu `action goal rejected` und E005. Die alten
   Mock-Prozesse wurden gezielt beendet; anschließend war der vollständige Zyklus erfolgreich.
 
-Der oben beschriebene `team_mock`-Launch verwendet synthetische Daten. Für die inzwischen
-geprüfte echte Kamera und KI den gemeinsamen Kamera-Start verwenden. Kalibrierung und
-echte Roboter-/Greiferhardware sind weiterhin nicht integriert.
+Der `team_mock`-Launch verwendet synthetische Daten. Für den Hardwarebetrieb den
+gemeinsamen Start mit `robot_ip:=<UR5E_CONTROLLER_IP>` aus dem vorherigen Abschnitt
+verwenden. Für einen Simulationstest mit echter Kamera kann derselbe gemeinsame Start
+mit `use_hardware:=false` aufgerufen werden.
 
 ## Vision und echte Kamera auf dem Pi
 

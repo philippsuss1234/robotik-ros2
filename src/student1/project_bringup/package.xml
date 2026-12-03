@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>project_bringup</name><version>0.1.0</version>
-  <description>Shared startup for camera/file detection and simulated UR5 integration tests.</description>
+  <description>Shared UR5e pick-and-place startup with hardware by default.</description>
   <maintainer email="246079605+philippsuss1234@users.noreply.github.com">Robotikprojekt Team</maintainer>
   <license>TODO</license>
   <buildtool_depend>python3-setuptools</buildtool_depend>
@@ -10,6 +10,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>action_msgs</exec_depend>
   <exec_depend>project_interfaces</exec_depend>
+  <exec_depend>project_hardware</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>cube_detection</exec_depend>
